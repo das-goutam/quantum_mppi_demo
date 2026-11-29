@@ -1,5 +1,7 @@
 # Experiments on IBM Quantum hardware
 
+[Overview](../README.md) · [Method](../docs/how_it_works.md) · [All experiment results](../docs/experiments.md)
+
 The sampler was run on `ibm_kingston` (156 qubits) on November 27, 2026.
 This folder holds the scripts, and `results/hardware/` holds the raw measurement counts and the analysis.
 Three jobs make up the study, 523,968 shots in total.
@@ -31,8 +33,9 @@ An earlier pilot job (`dc4hkmdhdvas73bppe1g`, 24,000 shots, two circuits) is sto
 * **Readout twirling and the tested error suppression gave no consistent improvement.** The two scans
   differ in settings and in time, so their difference does not isolate the effect of the settings.
 * **Controller replay.** With stored device samples, one iteration has more constraint violations than
-  classical sampling at small budgets (17.4% against 11.4% at six rollouts per step) and the same from 18.
-  A sampler model that uses one fitted number per circuit reproduces these rates.
+  classical sampling at small budgets (17.4% against 11.4% at six rollouts per step). Differences decrease
+  at larger budgets, but the recorded rates are not identical from 18 rollouts onward. A sampler model
+  uses a fitted acceptance parameter for each circuit to compare predicted and observed replay performance.
 
 No computational advantage is shown. Every instance here is solved exactly by a classical recursion.
 
@@ -42,7 +45,8 @@ It is a classical replay. The shots of every circuit were collected first. The c
 classical computer and takes, at each control step, the next unused shots of the circuit that belongs to the
 current state and time. Every shot is used at most once within a run of 500 episodes, and the pools are
 reused across the budgets and samplers. It is not a real-time loop with the processor, and it does not
-measure latency.
+measure latency. Replay episode counts do not add independent hardware measurements. Uncertainty
+conditional on the stored pools does not include uncertainty from collecting new device samples.
 
 ## Standard and reduced circuits
 
@@ -54,15 +58,18 @@ circuit is checked on an ideal simulator to give exactly the ideal amplified dis
 
 ## Reproduce the analysis (no IBM account needed)
 
+Run from the repository root after installing `requirements.txt`. The `report` command rewrites the selected JSON files and regenerates their figures. Use copies to preserve the archived results:
+
 ```bash
-python hardware/run_study.py report      # tables for the three stored records
-python hardware/make_figure.py           # figures/hardware.pdf and .png
-pytest tests/test_hardware.py
+report_dir=$(mktemp -d)
+cp results/hardware/scan_*.json results/hardware/loop_*.json "$report_dir/"
+python hardware/run_study.py report "$report_dir"/*.json
+python -m pytest tests/test_hardware.py
 ```
 
-`report` recomputes the analysis from the raw counts and rewrites the `analysis` block of each record.
-Acceptance, gain and distances are deterministic. The p-values of the uniformity test and the standard
-errors of the update come from resampling and can change in the third decimal between environments.
+The recomputed files and figures are saved in the temporary directory. Acceptance, gain, and distances are deterministic for fixed counts. Resampling-based statistics can differ from the archived values when the code or numerical environment changes.
+
+To regenerate the combined figure from the stored analyses, run `python hardware/make_figure.py`. This writes `figures/hardware.pdf` and `figures/hardware.png`.
 
 ## Run on a device (IBM Quantum account needed)
 
@@ -90,3 +97,4 @@ asks before it submits, and caps the job. The API key is never written into this
 | `make_figure.py` | the figure above |
 | `../results/hardware/scan_*.json`, `loop_*.json` | plan, raw counts per execution, and analysis of each job |
 | `../results/hardware/job_*.json` | what was submitted (circuits, masks, gate counts, options) |
+
