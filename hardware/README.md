@@ -109,7 +109,13 @@ python hardware/run_study.py scan --suppress       # dynamical decoupling and ga
 python hardware/run_study.py scan --variant both --dry-run                 # lean and leanrp in one job
 python hardware/run_study.py loop --horizon 3 --variant leanrp --dry-run   # shorter horizon, leanrp circuits
 python hardware/run_study.py collect <job id>      # collect a job submitted earlier
+python hardware/predict.py --horizon 3 --variant leanrp --scan-variant both   # predictions before a run
 ```
+
+`predict.py` compiles the circuits of the next run exactly as `run_study.py` will, and predicts their
+acceptance, gain and controller violation rates from the error per gate fitted to the stored scans. Run it
+on the day of the device run, before submitting, and keep the file it writes. The run then uses the same
+compiled circuits, so the comparison tests the noise model on circuits that it was not fitted to.
 
 The scan used 60 s and the controller pools 32 s of processor time. Each real run prints an estimate,
 asks before it submits, and caps the job. The API key is never written into this repository.
@@ -128,6 +134,7 @@ sampling at the same horizon only.
 | `make_figure.py` | the figure above |
 | `draw_circuits.py` | drawings of every circuit and the circuit catalogue in `docs/circuits/` |
 | `make_walkthrough.py` | the animation of one shot, stage by stage |
+| `predict.py` | predictions for the next device run, written before the run |
 | `../results/hardware/scan_*.json`, `loop_*.json` | plan, raw counts per execution, and analysis of each job |
 | `../results/hardware/job_*.json` | what was submitted (circuits, masks, gate counts, options) |
 
