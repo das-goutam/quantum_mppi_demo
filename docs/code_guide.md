@@ -1,5 +1,7 @@
 # Code guide
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-code-guide)
+
 [Overview](../README.md) · [How it works](how_it_works.md) · [Worked example](worked_example.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Experiments](experiments.md)
 
 This page explains how the code is organised, what each file does, and where every reported number comes from. Read [how it works](how_it_works.md) first for the method.
@@ -124,6 +126,7 @@ All files are in `hardware/`. The stored measurements are in `results/hardware/`
 | `draw_circuits.py` | Draws every circuit and writes the [circuit catalogue](circuits/README.md). | no |
 | `make_walkthrough.py` | Builds the animation of one shot used in the [worked example](worked_example.md). | no |
 | `make_figure.py` | Combines the stored analyses into `figures/hardware.png` (November 27) and `figures/hardware_dec1.png` (December 1). | no |
+| `build_one_page.py` (in `docs/`) | Joins the folder pages into `ONE_PAGE.md` and checks that it is up to date (`--check`). Run it after changing any page. | no |
 | `predict.py` | Compiles the circuits of the next run and writes predictions of their results before the run. | only to compile for the real device |
 | `compare_prediction.py` | Compares a prediction file with the results that followed it. | no |
 | `run_ibm.py` | The pilot run of two standard circuits, and `--save-account` to store the API key outside the repository. | yes |

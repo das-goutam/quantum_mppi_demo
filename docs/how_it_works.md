@@ -1,5 +1,7 @@
 # How it works
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-how-it-works)
+
 [Overview](../README.md) · [Worked example](worked_example.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md) · [Tutorial notebook](../tutorial.ipynb) · [Experiment results](experiments.md) · [Hardware instructions](../hardware/README.md)
 
 ## 1. Plan five moves and execute one

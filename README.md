@@ -1,5 +1,7 @@
 # MPPI with a quantum sampler
 
+**View:** **Folder pages** | [Everything on one page](ONE_PAGE.md#part-overview)
+
 This experiment asks whether a quantum sampler can help a controller find plans that avoid obstacles. It combines **model predictive path integral (MPPI) control**, which chooses a move from cost-weighted candidate plans, with a quantum circuit that makes feasible plans more likely to be sampled.
 
 ## The example

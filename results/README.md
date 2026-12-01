@@ -1,5 +1,7 @@
 # Results
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-results)
+
 Everything in this folder is written by the scripts in `examples/`. `python run_all.py` regenerates it.
 The random seeds are fixed, so a rerun with the same package versions reproduces the numbers.
 

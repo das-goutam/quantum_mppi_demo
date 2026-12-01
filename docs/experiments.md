@@ -1,5 +1,7 @@
 # Experiments and results
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-experiments)
+
 [Overview](../README.md) · [Method](how_it_works.md) · [Worked example](worked_example.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md) · [Hardware instructions](../hardware/README.md)
 
 This page keeps the detailed simulation and hardware comparisons together. Start with the [overview](../README.md) for the task and a single example to run.

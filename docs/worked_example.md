@@ -1,5 +1,7 @@
 # Worked example: one shot, gate by gate
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-worked-example)
+
 [Overview](../README.md) · [How it works](how_it_works.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md)
 
 This page follows one planning problem through the whole circuit, with the numbers at every stage. It then shows how the measured plans become a control move. The problem is small enough that every amplitude can be written down.

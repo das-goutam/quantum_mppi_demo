@@ -1,5 +1,7 @@
 # Questions and answers
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-faq)
+
 [Overview](../README.md) · [How it works](how_it_works.md) · [Worked example](worked_example.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md) · [Experiments](experiments.md)
 
 Short answers to the questions that come up most often when someone reads this repository for the first time. The numbers are taken from the stored results in `results/`.

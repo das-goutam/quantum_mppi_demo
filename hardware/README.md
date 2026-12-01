@@ -1,5 +1,7 @@
 # Experiments on IBM Quantum hardware
 
+**View:** **Folder pages** | [Everything on one page](../ONE_PAGE.md#part-hardware)
+
 [Overview](../README.md) · [Method](../docs/how_it_works.md) · [Worked example](../docs/worked_example.md) · [Questions and answers](../docs/faq.md) · [Circuit catalogue](../docs/circuits/README.md) · [Code guide](../docs/code_guide.md) · [All experiment results](../docs/experiments.md)
 
 The sampler was run on `ibm_kingston` (156 qubits) in two sessions, on November 27 and December 1, 2026.
