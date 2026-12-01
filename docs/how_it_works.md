@@ -89,7 +89,7 @@ Longer horizons and additional amplification iterations require more operations.
 
 ## 7. Distinguish simulation from hardware replay
 
-The `examples/` scripts run quantum-circuit simulations on a classical computer. The IBM study ran circuits on a physical processor and stored the measurements for 28 planning cases. The controller then drew from the corresponding sample pools during classical replay. It did not call the processor at each control step.
+The `examples/` scripts run quantum-circuit simulations on a classical computer. The IBM study ran circuits on a physical processor and stored the measurements for every planning case of the controller: 28 cases with a horizon of 5 moves on November 27, and 24 cases with a horizon of 3 moves on December 1. The controller then drew from the corresponding sample pools during classical replay. It did not call the processor at each control step.
 
 The small task allows exact classical comparison. The experiments establish neither computational advantage nor continued safety. Verification certifies accepted model trajectories over the prediction horizon. It does not guarantee that a feasible plan will be available later, and a weighted mean of safe inputs need not be safe under general nonconvex constraints.
 

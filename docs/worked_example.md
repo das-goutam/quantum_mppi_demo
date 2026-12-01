@@ -200,15 +200,15 @@ The two tasks are separate. Amplification makes feasible plans more likely and t
 
 ## 7. What the device returned
 
-The ideal acceptance for N3M1 is 0.781. On `ibm_kingston` the reduced circuit returned the feasible plan in 43.1% of 12,000 shots in scan A and in 53.5% of 12,288 shots in scan B, which used error suppression. Random sampling gives 12.5%. The gap to the ideal value comes from gate errors. The circuit has 72 two-qubit gates after compilation for the device.
+The ideal acceptance for N3M1 is 0.781. On `ibm_kingston` the reduced circuit returned the feasible plan in 43.1% of 12,000 shots in scan A and in 53.5% of 12,288 shots in scan B, which used error suppression, both on November 27. On December 1 it returned it in 56.6% of 12,000 shots, and the relative-phase version of the same circuit in 60.8%. Random sampling gives 12.5%. The gap to the ideal value comes from gate errors. The reduced circuit has 72 two-qubit gates after compilation for the device, and the relative-phase circuit 62.
 
 The comparison with classical sampling counts rollouts. A shot with $k$ iterations is charged $2k+1$ rollouts. Each iteration contains a forward and a reversed rollout, and the measured plan needs one classical check. A shot with one iteration therefore costs 3. The *gain* is
 
 $$\Gamma_k=\frac{\widehat q_k}{(2k+1)\,p},$$
 
-where $\widehat q_k$ is the measured acceptance. For N3M1 in scan A, $\Gamma_1=0.431/(3\times 0.125)=1.15$. A budget of six rollouts buys six random plans with $6\times0.125=0.75$ feasible plans on average, or two shots with $2\times0.431=0.86$.
+where $\widehat q_k$ is the measured acceptance. For N3M1 in scan A, $\Gamma_1=0.431/(3\times 0.125)=1.15$. A budget of six rollouts buys six random plans with $6\times0.125=0.75$ feasible plans on average, or two shots with $2\times0.431=0.86$. With the relative-phase circuit of December 1 the gain is $0.608/0.375=1.62$, and two shots give $1.22$ feasible plans on average.
 
-The [circuit catalogue](circuits/README.md) lists these numbers for every circuit. Longer circuits lose more to noise, and most five-move circuits have a gain below 1.
+The [circuit catalogue](circuits/README.md) lists these numbers for every circuit. Longer circuits lose more to noise. Most five-move circuits have a gain below 1, but the relative-phase circuits of C5 and N5M1 saved rollouts on December 1.
 
 ## 8. Other problems
 

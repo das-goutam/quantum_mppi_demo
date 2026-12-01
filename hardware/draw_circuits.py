@@ -11,9 +11,11 @@ Use (from the repository root)
 
 Output
   scan/<problem>_<circuit>_k<k>.pdf    one file per circuit of the scan
-  controller/x<x>_t<t>.pdf             one file per planning problem of the controller
+  controller/x<x>_t<t>.pdf             one file per planning problem of the controller, horizon 5
+  controller_h3/x<x>_t<t>.pdf          the same for the controller with horizon 3
   all_scan_circuits.pdf                all scan circuits in one file
-  all_controller_circuits.pdf          all controller circuits in one file
+  all_controller_circuits.pdf          all controller circuits of horizon 5 in one file
+  all_controller_h3_circuits.pdf       all controller circuits of horizon 3 in one file
   preview/*.png                        pictures used by the documentation
   README.md                            tables of all circuits with the stored device results
 """
@@ -118,7 +120,7 @@ def blocked_text(problem):
 def draw(qc, title, path, pages=None, png=None):
     fig = qc.draw("mpl", fold=42, idle_wires=True, scale=0.55)
     fig.suptitle(title, fontsize=11, y=1.0)
-    fig.savefig(path, bbox_inches="tight")
+    fig.savefig(path, bbox_inches="tight", metadata={"CreationDate": None})   # no date, so redraws do not change the file
     if pages is not None:
         pages.savefig(fig, bbox_inches="tight")
     if png is not None:
@@ -130,21 +132,27 @@ def draw(qc, title, path, pages=None, png=None):
 # stored device results
 # ----------------------------------------------------------------------------------------
 def stored_rows():
-    """Rows of the stored analyses: {(scan label, name, circuit, k): row} and {name: row}."""
-    scan, loop = {}, {}
+    """Rows of the stored analyses.
+
+    Scans are labelled A, B, C, ... in the order of their file names, which begin with the date:
+    A and B are the scans of November 27 (B with error suppression), C the scan of December 1.
+    Returns ({(label, name, circuit, k): row}, {(horizon, name): row}, {label: description})."""
+    scan, loop, labels = {}, {}, {}
     folder = os.path.join(ROOT, "results", "hardware")
-    for path in sorted(glob.glob(os.path.join(folder, "scan_*.json"))):
+    for n, path in enumerate(sorted(glob.glob(os.path.join(folder, "scan_*.json")))):
         record = json.load(open(path))
-        label = "B" if record.get("suppress") else "A"
+        label = "ABCDEFGH"[n]
+        labels[label] = (record["submitted"][:10], bool(record.get("suppress")))
         for row in record.get("analysis", {}).get("rows", []):
             if row["arm"] == "all":
                 scan[(label, row["name"], row["variant"], row["k"])] = row
     for path in sorted(glob.glob(os.path.join(folder, "loop_*.json"))):
         record = json.load(open(path))
+        horizon = record.get("horizon", 5)
         for row in record.get("analysis", {}).get("rows", []):
             if row["arm"] == "all":
-                loop[row["name"]] = row
-    return scan, loop
+                loop.setdefault((horizon, row["name"]), row)     # the first run of a horizon
+    return scan, loop, labels
 
 
 def num(row, key, digits):
@@ -159,11 +167,12 @@ def main():
     out = os.path.abspath(args.out)
     for sub in ("scan", "controller", "preview"):
         os.makedirs(os.path.join(out, sub), exist_ok=True)
-    scan_rows, loop_rows = stored_rows()
+    scan_rows, loop_rows, scan_labels = stored_rows()
+    letters = sorted(scan_labels)
 
     # ---- circuits of the scan --------------------------------------------------------
     scan_table, problem_table = [], []
-    with PdfPages(os.path.join(out, "all_scan_circuits.pdf")) as pages:
+    with PdfPages(os.path.join(out, "all_scan_circuits.pdf"), metadata={"CreationDate": None}) as pages:
         for name, N, x, obstacles, variants, ks in study.SCAN:
             problem = study.scan_problem(N, obstacles, x)
             M, D = problem.n_feasible, problem.n_codewords
@@ -185,41 +194,57 @@ def main():
                          f"{counts['ccx'] + counts['rccx'] + counts['mcx']} Toffoli or larger")
                 png = os.path.join(out, "preview", stem + ".png") if name in PREVIEW else None
                 draw(qc, title, os.path.join(out, "scan", stem + ".pdf"), pages, png)
-                a, b = scan_rows.get(("A", name, variant, k)), scan_rows.get(("B", name, variant, k))
+                rows = [scan_rows.get((label, name, variant, k)) for label in letters]
                 toffoli = counts["ccx"] + counts["rccx"] + counts["mcx"]
-                device = f"{a['two_qubit_gates']}" if a else "not run"
+                gates = next((r["two_qubit_gates"] for r in reversed(rows) if r), None)
                 ideal = study.ideal_distribution(problem, k)[1]
                 scan_table.append(
                     f"| {name} | {CIRCUIT_NAME[variant]} | {k} | {qc.num_qubits} | {counts['cx']} | {toffoli} | "
-                    f"{device} | {ideal:.3f} | {num(a, 'accept', 3)} | {num(b, 'accept', 3)} | "
-                    f"{num(a, 'gain', 2)} | {num(b, 'gain', 2)} | [pdf](scan/{stem}.pdf) |")
+                    f"{gates if gates else 'not run'} | {ideal:.3f} | "
+                    + " | ".join(num(r, "accept", 3) for r in rows) + " | "
+                    + " | ".join(num(r, "gain", 2) for r in rows) + f" | [pdf](scan/{stem}.pdf) |")
 
     # ---- circuits of the controller --------------------------------------------------
-    task = study.loop_task(5)
-    groups = {}
-    for problem in study.reachable_problems(task):
-        groups.setdefault(study.spec_key(study.spec_of(problem)), []).append(problem)
-    loop_table = []
-    with PdfPages(os.path.join(out, "all_controller_circuits.pdf")) as pages:
-        for members in groups.values():
-            problem = members[0]
-            qc = staged_circuit(problem, 1, "lean")
-            counts = gate_counts(qc)
-            stem = f"x{problem.x}_t{problem.t}"
-            M, D = problem.n_feasible, problem.n_codewords
-            title = (f"Controller problem: position {problem.x} at time {problem.t}, reduced circuit, k = 1\n"
-                     f"N = 5, blocked at {blocked_text(problem)}. {M} of {D} plans feasible. "
-                     f"{qc.num_qubits} qubits, {counts['cx']} CNOT, {counts['ccx'] + counts['mcx']} Toffoli or larger")
-            draw(qc, title, os.path.join(out, "controller", stem + ".pdf"), pages)
-            row = loop_rows.get(f"x{problem.x}t{problem.t}")
-            also = ", ".join(f"({p.x}, {p.t})" for p in members[1:]) or ""
-            loop_table.append(
-                f"| ({problem.x}, {problem.t}) | {also} | {blocked_text(problem)} | {M} | {qc.num_qubits} | "
-                f"{row['two_qubit_gates'] if row else ''} | {row['shots'] if row else ''} | "
-                f"{num(row, 'accept_ideal', 3) if M else ''} | {num(row, 'accept', 3) if M else ''} | "
-                f"[pdf](controller/{stem}.pdf) |")
+    def controller(horizon, variant, folder):
+        task = study.loop_task(horizon)
+        groups = {}
+        for problem in study.reachable_problems(task):
+            groups.setdefault(study.spec_key(study.spec_of(problem)), []).append(problem)
+        os.makedirs(os.path.join(out, folder), exist_ok=True)
+        table = []
+        with PdfPages(os.path.join(out, f"all_{folder}_circuits.pdf"), metadata={"CreationDate": None}) as pages:
+            for members in groups.values():
+                problem = members[0]
+                qc = staged_circuit(problem, 1, variant)
+                counts = gate_counts(qc)
+                stem = f"x{problem.x}_t{problem.t}"
+                M, D = problem.n_feasible, problem.n_codewords
+                title = (f"Controller problem: position {problem.x} at time {problem.t}, {CIRCUIT_NAME[variant]} circuit, "
+                         f"k = 1\nN = {horizon}, blocked at {blocked_text(problem)}. {M} of {D} plans feasible. "
+                         f"{qc.num_qubits} qubits, {counts['cx']} CNOT, "
+                         f"{counts['ccx'] + counts['rccx'] + counts['mcx']} Toffoli or larger")
+                draw(qc, title, os.path.join(out, folder, stem + ".pdf"), pages)
+                row = loop_rows.get((horizon, f"x{problem.x}t{problem.t}"))
+                also = ", ".join(f"({p.x}, {p.t})" for p in members[1:]) or ""
+                table.append(
+                    f"| ({problem.x}, {problem.t}) | {also} | {blocked_text(problem)} | {M} | {qc.num_qubits} | "
+                    f"{row['two_qubit_gates'] if row else ''} | {row['shots'] if row else ''} | "
+                    f"{num(row, 'accept_ideal', 3) if M else ''} | {num(row, 'accept', 3) if M else ''} | "
+                    f"{num(row, 'gain', 2) if M else ''} | [pdf]({folder}/{stem}.pdf) |")
+        return table, sum(len(v) for v in groups.values()), len(groups), \
+            sum(1 for v in groups.values() if v[0].n_feasible == 0)
 
-    n_pairs = sum(len(v) for v in groups.values())
+    loop_table, n_pairs, n_groups, n_empty = controller(5, "lean", "controller")
+    loop3_table, n_pairs3, n_groups3, n_empty3 = controller(3, "leanrp", "controller_h3")
+    scan_head = ("| Problem | Circuit | $k$ | Qubits | CNOT | Toffoli | Two-qubit gates on device | Ideal acceptance | "
+                 + " | ".join(f"Acceptance {l}" for l in letters) + " | " + " | ".join(f"Gain {l}" for l in letters)
+                 + " | Drawing |")
+    scan_rule = "|---|---|---:|---:|---:|---:|---:|---:|" + "---:|" * (2 * len(letters)) + "---|"
+    scan_legend = "; ".join(f"scan {l}: {d}" + (", with dynamical decoupling and gate twirling" if sup else "")
+                            for l, (d, sup) in sorted(scan_labels.items()))
+    controller_head = ("| Position, time | Also covers | Blocked positions | Feasible plans | Qubits | "
+                       "Two-qubit gates on device | Shots | Ideal acceptance | Measured acceptance | Gain | Drawing |\n"
+                       "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|")
     text = f"""# Circuit catalogue
 
 [Overview](../../README.md) · [How it works](../how_it_works.md) · [Worked example](../worked_example.md) · [Questions and answers](../faq.md) · [Hardware experiments](../../hardware/README.md)
@@ -228,7 +253,7 @@ This folder holds a drawing of every circuit of the hardware study. `python hard
 
 The drawings show the circuits as written in Qiskit, before compilation for a device. Labelled barriers separate the stages: `rollout`, `mark`, `uncompute`, `reflect` and `measure`. The registers are the moves `z`, the position `y` and the violation flags `f`. The script compares the gates of every drawing with the circuit that the study uses and stops if they differ.
 
-All circuits in one file: [scan circuits](all_scan_circuits.pdf), [controller circuits](all_controller_circuits.pdf).
+All circuits in one file: [scan circuits](all_scan_circuits.pdf), [controller circuits, horizon 5](all_controller_circuits.pdf), [controller circuits, horizon 3](all_controller_h3_circuits.pdf).
 
 ## Example
 
@@ -256,25 +281,32 @@ A name such as N3M1 means a horizon of $N=3$ moves with $M=1$ feasible plan amon
 
 Up to three circuits are drawn for a problem. The *standard* circuit is the one of `qmppi/circuits.py`. The *reduced* circuit keeps only the flags that can be set and uses the cheapest gates for each flag. The *reduced, relative-phase Toffoli* circuit replaces every Toffoli gate of the rollout by a cheaper gate that is exact in this use.
 
-CNOT and Toffoli count the gates of the drawing, and Toffoli includes gates with more than two controls. "Two-qubit gates on device" is the count after compilation for `ibm_kingston` in the stored runs. Acceptance is the fraction of shots that returned a feasible plan. Gain is $\\widehat q_k/((2k+1)p)$, and a gain above 1 means fewer rollouts per accepted plan than classical sampling. Scan A used no error suppression. Scan B used dynamical decoupling and gate twirling.
+CNOT and Toffoli count the gates of the drawing, and Toffoli includes gates with more than two controls. "Two-qubit gates on device" is the count after compilation for `ibm_kingston` in the latest stored run. Acceptance is the fraction of shots that returned a feasible plan. Gain is $\\widehat q_k/((2k+1)p)$, and a gain above 1 means fewer rollouts per accepted plan than classical sampling. The scans are {scan_legend}. The relative-phase circuits were first run in scan C, so they have no values in scans A and B.
 
-| Problem | Circuit | $k$ | Qubits | CNOT | Toffoli | Two-qubit gates on device | Ideal acceptance | Acceptance A | Acceptance B | Gain A | Gain B | Drawing |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+{scan_head}
+{scan_rule}
 {chr(10).join(scan_table)}
 
-The relative-phase circuits have not been run on a device, so they have no measured values.
+## Circuits of the controller, horizon 5 (November 27)
 
-## Circuits of the controller
+The controller plans $N=5$ moves ahead during an 18-step episode. It can reach {n_pairs} pairs of position and time. Pairs with the same obstacle pattern ahead share a circuit, which leaves {n_groups} circuits. All are reduced circuits with $k=1$, and each has 32 plans. "Also covers" lists the other pairs that use the same circuit. Shots is the size of the stored sample pool. {n_empty} problems have no feasible plan, so they have no acceptance.
 
-The controller plans $N=5$ moves ahead during an 18-step episode. It can reach {n_pairs} pairs of position and time. Pairs with the same obstacle pattern ahead share a circuit, which leaves {len(groups)} circuits. All are reduced circuits with $k=1$. "Also covers" lists the other pairs that use the same circuit. Shots is the size of the stored sample pool. Four problems have no feasible plan, so they have no acceptance.
-
-| Position, time | Also covers | Blocked positions | Feasible plans of 32 | Qubits | Two-qubit gates on device | Shots | Ideal acceptance | Measured acceptance | Drawing |
-|---|---|---|---:|---:|---:|---:|---:|---:|---|
+{controller_head}
 {chr(10).join(loop_table)}
+
+## Circuits of the controller, horizon 3 (December 1)
+
+The same task with a planning horizon of $N=3$, so each problem has 8 plans. The controller can reach {n_pairs3} pairs of position and time, which share {n_groups3} circuits. All are reduced circuits with relative-phase Toffoli gates and $k=1$. {n_empty3} problems have no feasible plan.
+
+Two problems have only one feasible plan among eight: position 2 at time 2 and position 5 at time 7. At these points only one move sequence gets out of the way of the next obstacle in time, and their gains (about 1.65) are the highest of this run. Where most plans are feasible, one iteration overshoots and the gain is far below 1. See the [questions and answers](../faq.md#can-amplification-make-things-worse).
+
+{controller_head}
+{chr(10).join(loop3_table)}
 """
     with open(os.path.join(out, "README.md"), "w") as fh:
         fh.write(text)
-    print(f"{len(scan_table)} scan circuits, {len(loop_table)} controller circuits ({n_pairs} position-time pairs)")
+    print(f"{len(scan_table)} scan circuits, {len(loop_table)} controller circuits at horizon 5 ({n_pairs} pairs), "
+          f"{len(loop3_table)} at horizon 3 ({n_pairs3} pairs)")
     print("written to", os.path.relpath(out, ROOT))
 
 

@@ -26,4 +26,15 @@ samplers.<name>.mean_cost              mean cost of the episodes without violati
 
 ## hardware/
 
-Raw counts and analysis of the runs on `ibm_kingston`. See `hardware/README.md`.
+Raw counts and analysis of the runs on `ibm_kingston`, written by `hardware/run_study.py`. See `hardware/README.md`.
+
+| File | Content |
+|---|---|
+| `scan_ibm_kingston_20261127_012725.json` | scan A, November 27 |
+| `scan_ibm_kingston_20261127_013741.json` | scan B, November 27, with dynamical decoupling and gate twirling |
+| `loop_ibm_kingston_20261127_013153.json` | controller pools, horizon 5, November 27 |
+| `prediction_ibm_kingston_20261201_031413.json` | predictions for the two runs of December 1, committed before they ran |
+| `scan_ibm_kingston_20261201_031758.json` | scan C, December 1, reduced and relative-phase circuits |
+| `loop_ibm_kingston_20261201_032216.json` | controller pools, horizon 3, relative-phase circuits, December 1 |
+| `job_*.json` | what was submitted in each job |
+| `pilot_ibm_kingston_20261127_005138.json` | the pilot run of two standard circuits |

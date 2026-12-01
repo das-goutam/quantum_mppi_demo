@@ -31,6 +31,7 @@ Short answers to the questions that come up most often when someone reads this r
 - [What is the budget, and why does a shot cost three rollouts?](#what-is-the-budget-and-why-does-a-shot-cost-three-rollouts)
 
 **The hardware results**
+- [What was run on the device, and when?](#what-was-run-on-the-device-and-when)
 - [How often did the device return a feasible plan?](#how-often-did-the-device-return-a-feasible-plan)
 - [Did the device save rollouts?](#did-the-device-save-rollouts)
 - [Would more iterations help?](#would-more-iterations-help)
@@ -38,6 +39,7 @@ Short answers to the questions that come up most often when someone reads this r
 - [Why amplitude amplification and not amplitude estimation?](#why-amplitude-amplification-and-not-amplitude-estimation)
 - [Which error mitigation was used, and what else could help?](#which-error-mitigation-was-used-and-what-else-could-help)
 - [Would another IBM device give better results?](#would-another-ibm-device-give-better-results)
+- [Were the results predicted before the run?](#were-the-results-predicted-before-the-run)
 
 **The controller experiment**
 - [What is the difference between the scan and the controller experiment?](#what-is-the-difference-between-the-scan-and-the-controller-experiment)
@@ -46,7 +48,11 @@ Short answers to the questions that come up most often when someone reads this r
 - [What exactly was stored?](#what-exactly-was-stored)
 - [What happens when no sampled plan is feasible?](#what-happens-when-no-sampled-plan-is-feasible)
 - [What did the controller experiment show?](#what-did-the-controller-experiment-show)
+- [Why does the controller improve at horizon 3 although most of its circuits lose?](#why-does-the-controller-improve-at-horizon-3-although-most-of-its-circuits-lose)
+- [Is the horizon-3 result a fair comparison?](#is-the-horizon-3-result-a-fair-comparison)
+- [Why collect the controller samples again on another day?](#why-collect-the-controller-samples-again-on-another-day)
 - [Does this show a quantum advantage?](#does-this-show-a-quantum-advantage)
+- [So what is the verdict?](#so-what-is-the-verdict)
 
 ---
 
@@ -105,9 +111,11 @@ A useful picture is a loaded die with one face per plan. Random sampling rolls a
 
 Yes, for two different purposes. The check inside the circuit steers the probabilities, so that fewer shots are wasted. The classical check after the measurement decides whether a plan may be used. A real device is noisy and returns infeasible plans in a sizeable share of the shots. Because of the classical check, noise costs shots and does not let an infeasible plan through.
 
+The classical check does not protect against everything. Noise can also make some feasible plans come out more often than others, and that biases the weighted update even when every accepted plan is feasible. The measured bias is small but not zero; see [how often the device returned a feasible plan](#how-often-did-the-device-return-a-feasible-plan).
+
 ### Can amplification make things worse?
 
-Yes, when feasible plans are common. The rotation by $2\theta$ can pass the best point. One planning problem of the controller has 23 feasible plans among 32, so $p=0.72$. One ideal iteration gives $q_1=0.011$, far below the 0.72 of a random draw.
+Yes, when feasible plans are common. The rotation by $2\theta$ can pass the best point. One planning problem of the controller has 23 feasible plans among 32, so $p=0.72$. One ideal iteration gives $q_1=0.011$, far below the 0.72 of a random draw. With a horizon of 3, several problems have 6 of 8 feasible plans. Then $\theta=60^\circ$, $3\theta=180^\circ$ and $q_1=0$: an ideal iteration never returns a feasible plan. On the device these circuits returned one in 10% to 13% of the shots, only because of noise.
 
 The adaptive sampler handles this. It first draws three plans classically. Only if none of them is feasible does it spend the rest of its budget on circuit shots. Feasible plans then look rare, which is the case where one iteration helps.
 
@@ -137,7 +145,7 @@ They are three circuits for the same problem with the same ideal output.
 |---|---|---|---|
 | Standard | `full` | One flag per planning step, general gates for every flag. $2N+2$ qubits. | yes |
 | Reduced | `lean` | A flag only for a step where a position can be blocked, and the cheapest gates for each flag. The first move uses the known start position. | yes |
-| Reduced, relative-phase Toffoli | `leanrp` | The reduced circuit with every Toffoli gate of the rollout replaced by a cheaper gate that is correct up to a phase. The phases cancel, because the rollout is followed by the mark step and by its own inverse. | no |
+| Reduced, relative-phase Toffoli | `leanrp` | The reduced circuit with every Toffoli gate of the rollout replaced by a cheaper gate that is correct up to a phase. The phases cancel, because the rollout is followed by the mark step and by its own inverse. | yes, from December 1 |
 
 For the five-move problem C5, the compiled circuits have 327 two-qubit gates (standard) and 177 (reduced) on `ibm_kingston`. Before any circuit is used, the code checks on an ideal simulator that it gives exactly the ideal output distribution and that the work qubits end in their start values.
 
@@ -198,41 +206,60 @@ This counts model evaluations. It does not count time, gates, compilation or acc
 
 ## The hardware results
 
+### What was run on the device, and when?
+
+All runs used `ibm_kingston`, in two sessions.
+
+| Date | Run | What it measured |
+|---|---|---|
+| November 27 | scan A | standard and reduced circuits of ten test problems |
+| November 27 | scan B | the same circuits with dynamical decoupling and gate twirling |
+| November 27 | controller pools, horizon 5 | samples for every planning problem of the controller, planning 5 moves ahead |
+| December 1 | predictions | the expected results of the next two runs, committed before they ran |
+| December 1 | scan C | reduced and relative-phase circuits side by side, plus the standard circuits |
+| December 1 | controller pools, horizon 3 | relative-phase samples for every planning problem, planning 3 moves ahead |
+
 ### How often did the device return a feasible plan?
 
-The table shows the reduced circuits with one iteration in scan A on `ibm_kingston`.
+The table shows the circuits with one iteration. The reduced circuits are from scan A (November 27) and scan C (December 1), the relative-phase circuits from scan C.
 
-| Problem | Random draw $p$ | Ideal circuit $q_1$ | Device | Break-even $3p$ |
-|---|---:|---:|---:|---:|
-| N2M1 | 0.250 | 1.000 | 0.896 | 0.750 |
-| N3M1 | 0.125 | 0.781 | 0.431 | 0.375 |
-| N3M2 | 0.250 | 1.000 | 0.792 | 0.750 |
-| N4M1 | 0.062 | 0.473 | 0.179 | 0.188 |
-| N4M2 | 0.125 | 0.781 | 0.421 | 0.375 |
-| N4M4 | 0.250 | 1.000 | 0.628 | 0.750 |
-| C5 | 0.094 | 0.646 | 0.300 | 0.281 |
-| A5 | 0.156 | 0.881 | 0.331 | 0.469 |
-| N5M8 | 0.250 | 1.000 | 0.415 | 0.750 |
-| N5M1 | 0.031 | 0.258 | 0.103 | 0.094 |
+| Problem | Random draw $p$ | Ideal circuit $q_1$ | Reduced, Nov 27 | Reduced, Dec 1 | Relative phase, Dec 1 | Break-even $3p$ |
+|---|---:|---:|---:|---:|---:|---:|
+| N2M1 | 0.250 | 1.000 | 0.896 | 0.905 | 0.902 | 0.750 |
+| N3M1 | 0.125 | 0.781 | 0.431 | 0.566 | 0.608 | 0.375 |
+| N3M2 | 0.250 | 1.000 | 0.792 | 0.802 | 0.891 | 0.750 |
+| N4M1 | 0.062 | 0.473 | 0.179 | 0.252 | 0.333 | 0.188 |
+| N4M2 | 0.125 | 0.781 | 0.421 | 0.458 | 0.561 | 0.375 |
+| N4M4 | 0.250 | 1.000 | 0.628 | 0.638 | 0.740 | 0.750 |
+| C5 | 0.094 | 0.646 | 0.300 | 0.288 | 0.327 | 0.281 |
+| A5 | 0.156 | 0.881 | 0.331 | 0.324 | 0.389 | 0.469 |
+| N5M8 | 0.250 | 1.000 | 0.415 | 0.468 | 0.604 | 0.750 |
+| N5M1 | 0.031 | 0.258 | 0.103 | 0.095 | 0.120 | 0.094 |
 
-The device beats a random draw in every row. It saves rollouts only when it also exceeds the break-even value $3p$ in the last column. The full table with both scans and all circuits is in the [circuit catalogue](circuits/README.md#circuits-of-the-scan).
+The device beats a random draw in every row. It saves rollouts only when it also exceeds the break-even value $3p$ in the last column. The full table with all three scans and all circuits is in the [circuit catalogue](circuits/README.md#circuits-of-the-scan).
+
+The feasible plans that come out are close to equally likely, but not exactly. For C5 on November 27 the three feasible plans came out 33.0%, 34.3% and 32.7% of the accepted shots. On December 1 the uniformity test rejected for 10 of 15 circuits. The largest distance from uniform was 0.061, and the update of A5 came out 0.067 ± 0.018 where the exact value is 0.002.
 
 ### Did the device save rollouts?
 
 For the smallest circuits, yes. Four circuits have a gain above 1 by more than three standard errors in both scans. They are the reduced circuits of N2M1, N3M1 and N3M2 and the standard circuit of N3M1, with gains from 1.02 to 1.43. Several larger reduced circuits are above 1 in one scan and below in the other. The standard five-move circuits are below 1 in both scans, with gains from 0.56 to 0.75.
 
-The loss grows with the number of gates. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A and 0.70% in scan B. This is a fitted average over a whole circuit. It is not a measured property of single gates.
+On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors, against 4 of 16 on November 27. Among them are the five-move problems C5 (1.16) and N5M1 (1.28), whose reduced circuits were near 1 in all scans.
+
+The loss grows with the number of gates on average. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A, 0.70% in scan B and 0.55% in scan C. This is a fitted average over a whole circuit, not a measured property of single gates. There is no sharp gate count at which the gain drops below 1. The feasible fraction, the number of iterations and the layout of the circuit on the chip matter as well. For example, the 143-gate standard circuit of N3M1 saved rollouts in every scan, while the 113-gate reduced circuit of N4M2 did not in scan B.
 
 ### Would more iterations help?
 
 Only for short circuits. A second iteration raises the ideal acceptance when feasible plans are rare, but it costs 5 rollouts in place of 3 and roughly doubles the number of gates.
 
-| Problem | Gain with $k=1$, scans A and B | Gain with $k=2$, scans A and B | Two-qubit gates, $k=1$ and $k=2$ |
-|---|---:|---:|---:|
-| N4M1 | 0.96, 0.81 | 1.09, 0.88 | 127, 260 |
-| N5M1 | 1.10, 1.03 | 0.85, 0.52 | 198, 410 |
+| Problem | Circuit | Gain with $k=1$, scans A, B, C | Gain with $k=2$, scans A, B, C | Two-qubit gates, $k=1$ and $k=2$ |
+|---|---|---:|---:|---:|
+| N4M1 | reduced | 0.96, 0.81, 1.34 | 1.09, 0.88, 0.99 | 127, 260 |
+| N4M1 | relative phase | 1.78 (C only) | 1.36 (C only) | 91, 179 |
+| N5M1 | reduced | 1.10, 1.03, 1.02 | 0.85, 0.52, 0.72 | 198, 410 |
+| N5M1 | relative phase | 1.28 (C only) | 1.08 (C only) | 161, 332 |
 
-The second iteration helped for the four-move problem and hurt for the five-move problem, whose circuit is longer.
+On November 27 the second iteration helped for the four-move problem in one scan and hurt for the five-move problem. On December 1 one iteration was better than two for every circuit. The second iteration did better than the noise model predicted, so the model is too pessimistic for deeper circuits.
 
 ### Is one iteration enough when feasible plans are rare?
 
@@ -262,11 +289,20 @@ The price is that the saving is a constant factor and not a quadratic one.
 
 Neither technique gave a consistent improvement. The two scans also ran at different times, so their difference does not isolate the effect of the settings.
 
-The clearest lever is fewer gates. The relative-phase circuits need 12 to 202 two-qubit gates where the reduced circuits need 21 to 229 for the ten one-iteration scan circuits on the device model. They have not been run yet. Other options are a correction of the readout with a measured confusion matrix, the choice of the best qubits on the day of the run, and extra check qubits with post-selection. Zero-noise extrapolation and probabilistic error cancellation correct expectation values and do not apply directly to single sampled plans.
+The clearest lever was fewer gates. On December 1 the relative-phase circuits needed 12 to 206 two-qubit gates where the reduced circuits needed 21 to 229 for the ten one-iteration scan circuits, and they raised the gain in 11 of 12 problems measured in the same job. Other options are a correction of the readout with a measured confusion matrix, the choice of the best qubits on the day of the run, and extra check qubits with post-selection. Zero-noise extrapolation and probabilistic error cancellation correct expectation values and do not apply directly to single sampled plans.
 
 ### Would another IBM device give better results?
 
-It depends on its gate errors, and it cannot be told without a run. The circuits would have the same length, and a device with a lower two-qubit error would lose less per gate. The ranking of devices also changes with their calibration. All stored results are from `ibm_kingston` on one day.
+It depends on its gate errors, and it cannot be told without a run. The circuits would have the same length, and a device with a lower two-qubit error would lose less per gate. The ranking of devices also changes with their calibration. All stored results are from `ibm_kingston`. Even there, the fitted error per gate changed from 0.60% (November 27) to 0.55% (December 1).
+
+### Were the results predicted before the run?
+
+For December 1, yes. `hardware/predict.py` compiled the circuits of both jobs and predicted their results with the noise model fitted on November 27, in which a circuit with $G$ two-qubit gates returns the ideal output with probability $e^{-0.006\,G}$ and a uniformly random plan otherwise. The prediction file was committed to the repository before the jobs were submitted, and the device ran the same compiled circuits.
+
+- **Scan.** The predicted gain was off by 0.05 on average for one-iteration circuits. Prediction and measurement fell on the same side of 1 for 27 of 28 circuits.
+- **Controller.** All measured violation rates were within two standard errors of the prediction, and slightly better.
+
+`hardware/compare_prediction.py` prints the comparison. On November 27 there was no prediction: the model was fitted to the same data that it was then compared with, so that agreement only shows that the model describes the data.
 
 ---
 
@@ -276,7 +312,7 @@ It depends on its gate errors, and it cannot be told without a run. The circuits
 
 The scan measures single planning problems. Each circuit is run for thousands of shots, and the result is an acceptance, a gain, and a test of how uniform the accepted plans are. Nothing moves.
 
-The controller experiment runs the control task. A point crosses an 18-step corridor with moving obstacles. At each step the controller plans five moves, executes one, and plans again. The result is how often an episode ends in a constraint violation.
+The controller experiment runs the control task. A point crosses an 18-step corridor with moving obstacles. At each step the controller plans five moves (November 27) or three moves (December 1), executes one, and plans again. The result is how often an episode ends in a constraint violation.
 
 ### How can the experiment be closed loop if the device ran beforehand?
 
@@ -286,13 +322,13 @@ The feedback through the state is therefore real, and the samples have the noise
 
 ### How are the future planning problems known in advance?
 
-The corridor, the obstacle schedule and the dynamics are known and contain no randomness. A short classical recursion lists every position that a safe sequence of moves can reach at every time (`reachable_problems` in `hardware/run_study.py`). This gives 38 pairs of position and time. Pairs with the same blocked positions ahead share a circuit, which leaves 28 circuits. Four of them have no feasible plan at all.
+The corridor, the obstacle schedule and the dynamics are known and contain no randomness. A short classical recursion lists every position that a safe sequence of moves can reach at every time (`reachable_problems` in `hardware/run_study.py`). This gives 38 pairs of position and time. Pairs with the same blocked positions ahead share a circuit, which leaves 28 circuits when the controller plans 5 moves ahead and 24 when it plans 3 moves ahead. Four of them have no feasible plan at all in either case.
 
 This works because the task is small and fully known. It is a property of the experiment and not of the method.
 
 ### What exactly was stored?
 
-Every measured bit string of every shot, feasible or not. Nothing was filtered. The pools hold 1,000 to 10,000 shots per circuit and 105,000 shots in total. The size of each pool follows from a trial run of the controller with a simulated sampler, plus a margin of 30%.
+Every measured bit string of every shot, feasible or not. Nothing was filtered. On November 27 the pools held 1,000 to 10,000 shots per circuit and 105,000 shots in total, and on December 1 they held 104,000. The size of each pool follows from a trial run of the controller with a simulated sampler, plus a margin of 30%.
 
 The pools contain amplified samples. Amplification happens inside each shot before the measurement, so feasible plans are already over-represented in the stored data. The classical check during the replay removes the remaining infeasible plans.
 
@@ -304,7 +340,7 @@ With two shots and an acceptance of 0.431, both shots fail with probability $0.5
 
 ### What did the controller experiment show?
 
-Percentage of 500 episodes with a constraint violation, by budget per step:
+**November 27, planning 5 moves ahead.** Percentage of 500 episodes with a constraint violation, by budget per step:
 
 | Sampler | 6 | 9 | 12 | 18 | 24 |
 |---|---:|---:|---:|---:|---:|
@@ -314,8 +350,42 @@ Percentage of 500 episodes with a constraint violation, by budget per step:
 | Ideal circuit, one iteration | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
 | Ideal circuit, adaptive | 2.0 | 0.0 | 0.0 | 0.0 | 0.0 |
 
-With the five-move circuits on this device, the stored device samples did worse than classical sampling at small budgets. An ideal device would do better than classical sampling. The five-move circuits have 135 to 217 two-qubit gates, which is the range where the scan also shows gains below 1.
+With the five-move circuits on this device, the stored device samples did worse than classical sampling at small budgets. An ideal device would do better than classical sampling. The five-move circuits have 135 to 217 two-qubit gates, a range where most scan circuits also show gains below 1.
+
+**December 1, planning 3 moves ahead, relative-phase circuits with 10 to 62 two-qubit gates:**
+
+| Sampler | 6 | 9 | 12 | 18 | 24 |
+|---|---:|---:|---:|---:|---:|
+| Classical | 42.6 | 25.6 | 21.0 | 6.0 | 3.0 |
+| Device, one iteration | 14.8 | 4.4 | 1.8 | 0.2 | 0.0 |
+| Device, adaptive | 19.8 | 7.6 | 3.8 | 0.2 | 0.0 |
+| Predicted before the run, one iteration | 16.2 | 6.8 | 2.8 | 0.4 | 0.0 |
+| Ideal circuit, one iteration | 5.2 | 0.4 | 0.2 | 0.2 | 0.0 |
+
+Now the device samples gave fewer violations than classical sampling at every budget. The price of one iteration is a higher cost: its episodes without a violation cost 14.7 at six rollouts, against 11.7 for classical sampling. The adaptive sampler had the cost of classical sampling (11.5) and less than half its violations.
+
+### Why does the controller improve at horizon 3 although most of its circuits lose?
+
+Because the violations come from a few planning problems, and those are the ones where amplification works best.
+
+At position 2 at time 2, an obstacle will block positions 1, 2 and 3 three steps later. Only one of the eight plans, $+\,+\,+$, gets out of the way in time. The same happens at position 5 at time 7. Six random plans miss the one feasible plan with probability $0.875^6=0.45$. The controller then follows its stored plan, which was made before the obstacle came into view, and later reaches a position from which no plan is safe. On the device, the circuits of these two problems returned the feasible plan in 62% of the shots, a gain of about 1.65.
+
+At most other problems, most plans are feasible, and one iteration overshoots. The gains there go down to 0.04. When this happens the controller falls back to its stored plan, which is safe but not optimised. That is where the higher cost comes from. The adaptive sampler only calls the circuit when three classical draws find nothing, so it keeps the benefit at the hard problems and avoids the overshoot at the easy ones.
+
+### Is the horizon-3 result a fair comparison?
+
+It is a fair comparison of samplers: same task, same horizon, same rollout budget, and the same classical check and update. It is not a comparison with the best controller. Classical sampling with a horizon of 5 had 11.4% violations at six rollouts on November 27, fewer than the device with a horizon of 3 (14.8%). A rollout over 5 moves also does more work than one over 3, so even that comparison is not exact. The claim is limited to: at the same horizon and budget, device samples from short circuits made the controller safer than random samples.
+
+### Why collect the controller samples again on another day?
+
+The device changes between calibrations. The fitted error per gate was 0.60% and 0.70% in the two November scans and 0.55% on December 1. All 500 replayed episodes draw from one set of stored samples, so more episodes do not show how much the result varies between device runs. A second collection on another day gives fresh samples under a different calibration. It also separates calibration from evaluation: the model can be fitted on one day and tested on the other.
 
 ### Does this show a quantum advantage?
 
-No. Every problem here has at most 32 plans and is solved exactly by a classical computer. The experiments show that the circuits are correct, that the classical check keeps the controller from using infeasible plans, and at which circuit size the present device stops saving rollouts. They do not show a speed-up, and they do not measure a real-time loop.
+No. Every problem here has at most 32 plans and is solved exactly by a classical computer. The experiments show that the circuits are correct, that the classical check keeps the controller from using infeasible plans, and for which circuits the present device saves rollouts. The comparisons count model evaluations, not time. They do not show a speed-up, and they do not measure a real-time loop.
+
+### So what is the verdict?
+
+- **What works.** On `ibm_kingston`, amplified sampling with a classical check saves model evaluations against random sampling when the circuit is short and feasible plans are rare. With relative-phase circuits this reaches five-move problems. In a controller whose circuits are short (horizon 3), device samples cut violations to about a third at the smallest budget, as predicted before the run.
+- **What does not.** Long circuits (the horizon-5 controller, the standard five-move circuits) lose to random sampling. Where most plans are feasible, one iteration overshoots, and the adaptive sampler is needed to avoid paying in cost.
+- **What stays open.** The accepted samples are slightly biased. Each configuration has been measured on one day. The horizon-3 controller is compared at equal horizon only, and classical sampling with a longer horizon still does better. There is no evidence of a computational advantage.

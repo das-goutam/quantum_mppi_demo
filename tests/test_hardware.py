@@ -15,6 +15,9 @@ RESULTS = os.path.join(ROOT, "results", "hardware")
 SCAN_A = os.path.join(RESULTS, "scan_ibm_kingston_20261127_012725.json")
 SCAN_B = os.path.join(RESULTS, "scan_ibm_kingston_20261127_013741.json")
 LOOP = os.path.join(RESULTS, "loop_ibm_kingston_20261127_013153.json")
+SCAN_C = os.path.join(RESULTS, "scan_ibm_kingston_20261201_031758.json")
+LOOP_3 = os.path.join(RESULTS, "loop_ibm_kingston_20261201_032216.json")
+PREDICTION = os.path.join(RESULTS, "prediction_ibm_kingston_20261201_031413.json")
 
 
 def load(path):
@@ -36,7 +39,7 @@ def test_reduced_circuit_for_every_planning_problem_of_the_task():
         assert rs.ideal_error(problem, 1, "lean") < 1e-9
 
 
-@pytest.mark.parametrize("path", [SCAN_A, SCAN_B, LOOP], ids=["scan_A", "scan_B", "loop"])
+@pytest.mark.parametrize("path", [SCAN_A, SCAN_B, LOOP, SCAN_C, LOOP_3], ids=["scan_A", "scan_B", "loop", "scan_C", "loop_3"])
 def test_stored_analysis_follows_from_the_raw_counts(path):
     record = load(path)
     stored = [r for r in record["analysis"]["rows"] if r["arm"] == "all"]
@@ -70,6 +73,8 @@ def test_four_circuits_save_rollouts_in_both_scans():
 
 def test_every_job_has_a_manifest():
     for path in glob.glob(os.path.join(RESULTS, "*_ibm_kingston_*.json")):
+        if os.path.basename(path).startswith("prediction_"):
+            continue
         job = load(path)["job_id"]
         assert os.path.exists(os.path.join(RESULTS, f"job_{job}.json"))
 
@@ -185,3 +190,33 @@ def test_walkthrough_follows_the_circuit_of_the_study(name):
             assert all(work in (start, None) for work in step["work"]), index    # position at start, flags at zero
     marked = next(step for step in w.steps if step["stage"] == "Mark")
     assert np.array_equal(marked["amp"] < 0, w.feasible)
+
+
+def test_december_run():
+    scan, loop = load(SCAN_C), load(LOOP_3)
+    assert rs.total_shots(scan["plan"]) == 351000 and rs.total_shots(loop["plan"]) == 104000
+    assert loop["horizon"] == 3 and loop["variant"] == "leanrp"
+    rows = {(r["name"], r["variant"], r["k"]): r for r in scan["analysis"]["rows"] if r["arm"] == "all"}
+    pairs = [(rows[(n, "lean", k)], rows[(n, "leanrp", k)]) for n, v, k in rows if v == "lean" and k > 0]
+    assert len(pairs) == 12
+    assert sum(b["gain"] > a["gain"] for a, b in pairs) == 11
+    wins = [k for k, r in rows.items() if k[2] > 0 and (r["gain"] - 1) / r["gain_se"] > 3]
+    assert len(wins) == 15 and ("C5", "leanrp", 1) in wins and ("N5M1", "leanrp", 1) in wins
+    runs = {(r["sampler"], r["B"]): r for r in loop["analysis"]["loop"]["runs"]}
+    for B in loop["budgets"][:3]:
+        assert runs[("device, k = 1", B)]["fail"] < runs[("classical", B)]["fail"] - 3 * runs[("classical", B)]["fail_se"]
+    assert runs[("classical", 6)]["fail"] == pytest.approx(0.426)
+    assert runs[("device, k = 1", 6)]["fail"] == pytest.approx(0.148)
+
+
+def test_prediction_was_written_before_the_run_and_matches():
+    import compare_prediction as cp
+    prediction = load(PREDICTION)
+    assert prediction["created"] < load(SCAN_C)["submitted"] < load(LOOP_3)["submitted"]
+    gains = cp.compare_scan(prediction, load(SCAN_C), "A")
+    assert len(gains) == 28
+    k1 = [abs(r["measured"] - r["predicted"]) for r in gains if r["k"] == 1]
+    assert sum(k1) / len(k1) < 0.06
+    assert sum((r["measured"] > 1) == (r["predicted"] > 1) for r in gains) == 27
+    for r in cp.compare_loop(prediction, load(LOOP_3), "A"):
+        assert abs(r["z"]) < 2

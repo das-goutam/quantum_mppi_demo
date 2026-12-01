@@ -123,7 +123,9 @@ All files are in `hardware/`. The stored measurements are in `results/hardware/`
 | `run_study.py` | Builds the reduced circuits, compiles them, submits the jobs, analyses the counts and replays the controller. | only to submit |
 | `draw_circuits.py` | Draws every circuit and writes the [circuit catalogue](circuits/README.md). | no |
 | `make_walkthrough.py` | Builds the animation of one shot used in the [worked example](worked_example.md). | no |
-| `make_figure.py` | Combines the stored analyses into `figures/hardware.png`. | no |
+| `make_figure.py` | Combines the stored analyses into `figures/hardware.png` (November 27) and `figures/hardware_dec1.png` (December 1). | no |
+| `predict.py` | Compiles the circuits of the next run and writes predictions of their results before the run. | only to compile for the real device |
+| `compare_prediction.py` | Compares a prediction file with the results that followed it. | no |
 | `run_ibm.py` | The pilot run of two standard circuits, and `--save-account` to store the API key outside the repository. | yes |
 
 `run_study.py` is one file with these parts, in the order in which they appear.
@@ -139,12 +141,13 @@ All files are in `hardware/`. The stored measurements are in `results/hardware/`
 | Running | `execute`, `cmd_scan`, `cmd_loop`, `cmd_collect`, `cmd_usage` | Estimate the processor time, ask for confirmation, submit, and save the counts. |
 | Analysis | `histogram`, `summarise`, `uniformity`, `fit_decay`, `analyse`, `analyse_loop`, `cmd_report` | Acceptance, gain, uniformity of the accepted plans, the fitted error per gate, and the replay table. |
 
-The hardware experiment has four steps.
+The hardware experiment has five steps.
 
-1. **Plan.** `scan_plan` or `loop_plan` lists the circuits. For the controller, a trial run with `ModelSampler` counts how many shots each circuit needs.
-2. **Compile and submit.** Each circuit is checked on an ideal simulator, compiled for the device, and sent with its batches. One job holds all circuits of one experiment.
-3. **Collect.** The counts of every batch are saved to `results/hardware/` together with the plan.
-4. **Analyse.** `report` recomputes every number from the stored counts. For the controller it also runs the replay. This step needs no IBM account.
+1. **Predict (optional, done for December 1).** `predict.py` compiles the circuits of the next run and writes the expected results to `results/hardware/prediction_*.json`. Commit this file before submitting.
+2. **Plan.** `scan_plan` or `loop_plan` lists the circuits. For the controller, a trial run with `ModelSampler` counts how many shots each circuit needs.
+3. **Compile and submit.** Each circuit is checked on an ideal simulator, compiled for the device, and sent with its batches. One job holds all circuits of one experiment.
+4. **Collect.** The counts of every batch are saved to `results/hardware/` together with the plan.
+5. **Analyse.** `report` recomputes every number from the stored counts. For the controller it also runs the replay. This step needs no IBM account.
 
 The commands are listed in the [hardware instructions](../hardware/README.md).
 
@@ -175,7 +178,11 @@ Each file `scan_*.json` and `loop_*.json` in `results/hardware/` holds one job.
 | `analysis.decay` | The fit of the acceptance parameter against the number of two-qubit gates. `eps` is the effective error per gate. |
 | `analysis.loop.runs` | Controller replay only. One row per sampler and budget with the violation rate `fail` and its standard error. |
 
+Controller files also hold `horizon` and `variant`. A file without them is from the horizon-5 run with reduced circuits.
+
 The files `job_*.json` record what was submitted. A test recomputes `analysis` from `counts` and compares it with the stored values.
+
+Each file `prediction_*.json` holds the predictions written before a run: `created` (time), `commit`, `eps` (the error per two-qubit gate of each noise fit used), `scan.rows` (predicted acceptance and gain per circuit) and `loop.runs` (predicted violation rate and cost per sampler and budget).
 
 ## Changing the experiment
 

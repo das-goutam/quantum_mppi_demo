@@ -78,3 +78,78 @@ fig.tight_layout(w_pad=0.8)
 fig.savefig(os.path.join(out, "hardware.pdf"), bbox_inches="tight")
 fig.savefig(os.path.join(out, "hardware.png"), bbox_inches="tight", dpi=200)
 print("points", len(pts), "ratio median %.3f max %.3f" % (np.median([v / u for u, v, _ in pts]), max(v / u for u, v, _ in pts)))
+
+# ----------------------------------------------------------------------------------------
+# second figure: the run of December 1 (lean against leanrp, horizon-3 controller), with the
+# predictions written before that run
+# ----------------------------------------------------------------------------------------
+C = J("scan_ibm_kingston_20261201_031758.json")
+L3 = J("loop_ibm_kingston_20261201_032216.json")
+PR = J("prediction_ibm_kingston_20261201_031413.json")
+c = rows(C)
+pred = {(r["name"], r["variant"], r["k"]): r for r in PR["scan"]["rows"]}
+order = [(n, k) for n, _, _, _, _, ks in rs.SCAN for k in ks]
+labels = [n if k == 1 else f"{n}, $k=2$" for n, k in order]
+fig, axs = plt.subplots(2, 2, figsize=(7.1, 4.9), gridspec_kw=dict(width_ratios=[1.55, 1], hspace=0.75, wspace=0.3))
+(q1, q2), (q3, q4) = axs
+x = np.arange(len(order))
+q1.axhline(1, color="0.5", lw=0.6, ls="--")
+for dx, variant, color, lab in ((-0.17, "lean", "tab:blue", "reduced"), (0.17, "leanrp", "tab:green", "reduced, relative phase")):
+    g = [c[(n, variant, k)]["gain"] for n, k in order]
+    se = [2 * c[(n, variant, k)]["gain_se"] for n, k in order]
+    q1.errorbar(x + dx, g, yerr=se, fmt="o", ms=3.4, color=color, lw=0.7, label=lab)
+    q1.plot(x + dx, [pred[(n, variant, k)]["gain_A"] for n, k in order], "_", color=color, ms=7, mew=1.2)
+q1.plot([], [], "_", color="0.3", ms=7, mew=1.2, label="predicted before the run")
+q1.set_xticks(x)
+q1.set_xticklabels(labels, fontsize=6.5, rotation=90)
+q1.set_ylabel("gain $\\tilde\\Gamma_k$")
+q1.set_ylim(0.45, 2.0)
+q1.legend(fontsize=6.3, frameon=False, loc="upper right", ncol=1)
+q1.set_title("(a) one problem per column, December 1", fontsize=9, loc="left")
+
+allk = [k for k in c]
+pg = [pred[k]["gain_A"] for k in allk if k in pred]
+mg = [c[k]["gain"] for k in allk if k in pred]
+col = ["tab:green" if k[1] == "leanrp" else ("tab:blue" if k[1] == "lean" else "tab:orange") for k in allk if k in pred]
+mk = ["s" if k[2] == 2 else "o" for k in allk if k in pred]
+for u, v, cc, m in zip(pg, mg, col, mk):
+    q2.plot(u, v, m, color=cc, ms=3.6, mfc="none" if m == "s" else cc)
+q2.plot([0.4, 2.0], [0.4, 2.0], "k-", lw=0.7)
+q2.axhline(1, color="0.5", lw=0.6, ls="--")
+q2.axvline(1, color="0.5", lw=0.6, ls="--")
+q2.set_xlim(0.4, 1.9)
+q2.set_ylim(0.4, 1.9)
+q2.set_aspect("equal")
+q2.set_xlabel("predicted gain")
+q2.set_ylabel("measured gain")
+q2.plot([], [], "o", color="tab:orange", ms=3.6, label="standard")
+q2.plot([], [], "o", color="tab:blue", ms=3.6, label="reduced")
+q2.plot([], [], "o", color="tab:green", ms=3.6, label="relative phase")
+q2.plot([], [], "s", color="0.3", mfc="none", ms=3.6, label="$k=2$")
+q2.legend(fontsize=6.0, frameon=False, loc="upper left", handletextpad=0.1)
+q2.set_title("(b) prediction against measurement", fontsize=9, loc="left")
+
+runs3 = L3["analysis"]["loop"]["runs"]
+pruns = PR["loop"]["runs"]
+for name, pname, color, mk, lab in (("classical", "classical", "k", "o", "classical"),
+                                    ("device, k = 1", "model A, k = 1", "tab:green", "s", "device, $k=1$"),
+                                    ("device, adaptive", "model A, adaptive", "tab:red", "^", "device, adaptive")):
+    s = [r for r in runs3 if r["sampler"] == name]
+    q3.errorbar([r["B"] for r in s], [r["fail"] for r in s], yerr=[r["fail_se"] for r in s], color=color, marker=mk,
+                ms=3.2, lw=0.9, label=lab)
+    q4.plot([r["B"] for r in s], [r["mean_cost"] for r in s], color=color, marker=mk, ms=3.2, lw=0.9)
+    if name != "classical":
+        p = [r for r in pruns if r["sampler"] == pname]
+        q3.plot([r["B"] for r in p], [r["fail"] for r in p], ls=":", color=color, lw=0.9)
+q3.plot([], [], ls=":", color="0.3", lw=0.9, label="predicted before the run")
+for q in (q3, q4):
+    q.set_xticks([6, 9, 12, 18, 24])
+    q.set_xlabel("rollouts per control step $B$")
+q3.set_ylabel("failure rate")
+q3.legend(fontsize=6.3, frameon=False)
+q3.set_title("(c) controller replay, horizon 3", fontsize=9, loc="left")
+q4.set_ylabel("mean cost of safe episodes")
+q4.set_title("(d) cost, horizon 3", fontsize=9, loc="left")
+fig.savefig(os.path.join(out, "hardware_dec1.pdf"), bbox_inches="tight")
+fig.savefig(os.path.join(out, "hardware_dec1.png"), bbox_inches="tight", dpi=200)
+print("written figures/hardware_dec1.pdf and figures/hardware_dec1.png")

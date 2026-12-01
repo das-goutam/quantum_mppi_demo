@@ -4,11 +4,24 @@
 
 This page keeps the detailed simulation and hardware comparisons together. Start with the [overview](../README.md) for the task and a single example to run.
 
+- [Summary of findings](#summary-of-findings)
 - [Run the simulation examples](#run-the-simulation-examples)
 - [Simulation experiments](#simulation-experiments)
 - [IBM Quantum experiments](#ibm-quantum-experiments)
 - [Scope and limitations](#scope-and-limitations)
 - [Repository contents](#repository-contents)
+
+## Summary of findings
+
+| Question | Answer from the experiments |
+|---|---|
+| Does the circuit do what the formula says? | Yes. The simulated circuits match $q_k=\sin^2((2k+1)\theta)$ exactly, and every hardware circuit is checked against the ideal output before it is submitted. |
+| Does amplification help the controller in simulation? | Yes, at small budgets and small gate noise. With a noise parameter of 0.001, violations at six rollouts per step fall from 12.3% to 0.3%. |
+| Does the real device save rollouts? | For short circuits. On November 27, four circuits of up to three moves did. On December 1, with relative-phase circuits, 15 of 28 circuits did, including two five-move problems. Problems where most plans are feasible did not. |
+| Does the real device help the controller? | It depends on the circuit size. At horizon 5 (November 27, 135 to 217 two-qubit gates), device samples gave more violations than classical sampling. At horizon 3 (December 1, 10 to 62 gates), they gave fewer at every budget, 14.8% against 42.6% at six rollouts. |
+| Can the device results be predicted? | Largely. Predictions written before the December 1 run from the November 27 noise fit matched the gains within 0.05 on average and the controller rates within two standard errors. |
+| Are the accepted samples uniform? | Close, but not exactly. Uniformity is rejected for several circuits, and one update is measurably biased. |
+| Is there a quantum advantage? | No. All problems are solved exactly on a classical computer, the comparisons count model evaluations and not time, and classical sampling with a longer horizon still does better than the device with a shorter one. |
 
 ## Run the simulation examples
 
@@ -131,9 +144,16 @@ The one-iteration estimate is close to break-even at noise parameter 0.005 and b
 
 ## IBM Quantum experiments
 
-Three jobs on `ibm_kingston` contain 523,968 shots across two circuit scans and one collection of controller samples. The scan circuits use 5 to 12 qubits. Scripts and instructions are in [`hardware/`](../hardware/README.md), and raw counts are in [`results/hardware/`](../results/hardware/).
+Five jobs on `ibm_kingston` in two sessions contain 978,968 shots: three circuit scans and two collections of controller samples. The scan circuits use 5 to 12 qubits. Scripts and instructions are in [`hardware/`](../hardware/README.md), and raw counts are in [`results/hardware/`](../results/hardware/).
 
-![Circuit measurements and controller replay](../figures/hardware.png)
+| Session | Jobs | What was new |
+|---|---|---|
+| November 27 | scans A and B, controller pools at horizon 5 | first device study with the standard and reduced circuits |
+| December 1 | scan C, controller pools at horizon 3 | relative-phase circuits, a shorter planning horizon, and predictions committed before the run |
+
+### November 27
+
+![Circuit measurements and controller replay of November 27](../figures/hardware.png)
 
 | Measurement | Result |
 |---|---|
@@ -146,16 +166,49 @@ The largest empirical distance among the feasible controller circuits is 0.107. 
 
 Total variation distance measures the difference between probability distributions. The reported value is computed from the accepted-sample histogram, so it is an empirical estimate. The nominal standard errors used for circuit gains do not correct for testing multiple circuits.
 
+### December 1
+
+The second session tested two changes that the first one suggested. The relative-phase circuits need fewer two-qubit gates, and a planning horizon of 3 moves gives circuits of 10 to 62 two-qubit gates instead of 135 to 217.
+
+![Circuit measurements and controller replay of December 1](../figures/hardware_dec1.png)
+
+**Predictions before the run.** `hardware/predict.py` compiled the circuits of both jobs and predicted their results with the noise model fitted on November 27. A circuit with $G$ two-qubit gates returns the ideal output with probability $r=e^{-\varepsilon G}$ and a uniformly random plan otherwise, with $\varepsilon=0.0060$ from scan A. The prediction file was committed before the jobs were submitted, and the device ran the same compiled circuits.
+
+| Measurement | Result |
+|---|---|
+| Relative-phase against reduced circuits, same job | Higher gain in 11 of 12 problems, unchanged in one. For example N4M1 1.34 → 1.78, N4M2 1.22 → 1.50, C5 1.02 → 1.16, N5M1 1.02 → 1.28. |
+| Circuits with gain above 1 by more than three standard errors | 15 of 28, against 4 of 16 on November 27. |
+| Prediction of the gain | Mean absolute error 0.05 for the 24 one-iteration circuits and 0.08 for all 28. Same side of 1 for 27 of 28. Two-iteration circuits did better than predicted. |
+| Error per two-qubit gate fitted to the scan | 0.55%, against 0.60% and 0.70% on November 27. |
+| Accepted distributions | Uniformity rejected for 10 of 15 circuits. Largest distance from uniform 0.061. The update of A5 is biased by about 0.065 with a standard error of 0.018. |
+| Controller replay at horizon 3, six rollouts per step | 14.8% violations with one iteration and 19.8% with the adaptive sampler, against 42.6% for classical sampling. Predicted: 16.2% and 23.6%. |
+
+Violations of the horizon-3 controller over 500 replayed episodes, in percent:
+
+| Budget $B$ | Classical | Device, $k=1$ | Device, adaptive | Predicted, $k=1$ | Predicted, adaptive |
+|---:|---:|---:|---:|---:|---:|
+| 6 | 42.6 | 14.8 | 19.8 | 16.2 | 23.6 |
+| 9 | 25.6 | 4.4 | 7.6 | 6.8 | 10.0 |
+| 12 | 21.0 | 1.8 | 3.8 | 2.8 | 4.0 |
+| 18 | 6.0 | 0.2 | 0.2 | 0.4 | 1.2 |
+| 24 | 3.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+
+The one-iteration sampler pays for its lower violation rate with cost. Its episodes without a violation cost 14.7 at six rollouts against 11.7 for classical sampling, because it overshoots where most plans are feasible and then follows stored plans. The adaptive sampler costs 11.5, the same as classical sampling.
+
+The improvement comes from a few planning problems. At position 2 at time 2 and at position 5 at time 7, only one of eight plans gets out of the way of the next obstacle in time. Six random plans miss it with probability $0.875^6=0.45$. The device circuits of these two problems returned the feasible plan in 62% of the shots. The [hardware page](../hardware/README.md#december-1-relative-phase-circuits-and-a-shorter-horizon) gives the details.
+
+These results compare samplers at the same horizon and budget. Classical sampling with horizon 5 had 11.4% violations at six rollouts on November 27, fewer than the device with horizon 3. Each configuration has been measured on one day. The horizon-3 pools will be collected again on another day to measure the variation between days.
+
 ### Controller replay procedure
 
-1. Construct and compile circuits for the 28 distinct planning problems of the task. The controller can reach 38 pairs of state and time, and pairs with the same constraints ahead share a problem.
+1. Construct and compile circuits for the distinct planning problems of the task. With horizon 5 the controller can reach 38 pairs of state and time, and pairs with the same constraints ahead share one of 28 problems. With horizon 3 the 38 pairs share 24 problems.
 2. Measure the circuits on the processor and store a separate sample pool for each problem.
 3. Run the 18-step controller classically, drawing from the pool for the current planning problem.
 4. Verify each sequence and compute the control update from accepted samples.
 
-Of the 28 planning problems, 24 have feasible plans. Their reduced circuits use 154 to 217 two-qubit gates. Each stored shot is used at most once within a sampler–budget entry. Pools are reset across entries, so the comparisons reuse hardware data. Replay episode counts do not represent additional independent hardware measurements. Uncertainty conditional on the stored pools does not include uncertainty from collecting new hardware samples.
+At horizon 5, 24 of the 28 planning problems have feasible plans, and their reduced circuits use 154 to 217 two-qubit gates. At horizon 3, 20 of 24 have feasible plans, and their relative-phase circuits use 11 to 62. Each stored shot is used at most once within a sampler–budget entry. Pools are reset across entries, so the comparisons reuse hardware data. Replay episode counts do not represent additional independent hardware measurements. Uncertainty conditional on the stored pools does not include uncertainty from collecting new hardware samples.
 
-The processor is not queried during the controller replay. The experiment therefore evaluates control decisions based on stored device samples, without measuring live controller latency. Hardware samples perform worse than classical sampling at the smallest budget. The differences decrease at larger budgets, but the recorded rates are not identical from 18 rollouts onward.
+The processor is not queried during the controller replay. The experiment therefore evaluates control decisions based on stored device samples, without measuring live controller latency. At horizon 5, hardware samples perform worse than classical sampling at the smallest budget. At horizon 3, they perform better at every budget.
 
 The counts can be analysed without an IBM account. The `report` command recomputes the analysis, rewrites the selected JSON files, and regenerates their figures. Run it on copies to preserve the committed results used in the papers:
 
@@ -173,7 +226,9 @@ The examples demonstrate circuit construction, feasibility amplification, classi
 
 The corridor is small enough to solve exactly by enumeration through `PlanningProblem.exact_update`. These experiments do not establish an advantage over the best classical solution method.
 
-Verification applies to the stated model and prediction horizon. The controller has no recursive-feasibility guarantee, and the experiments measure how often constraint violations occur. Noise can also bias the accepted distribution and the weighted update even when every accepted trajectory is feasible.
+Verification applies to the stated model and prediction horizon. The controller has no recursive-feasibility guarantee, and the experiments measure how often constraint violations occur. With horizon 3 most violations happen this way: a plan that was safe over three moves leads to a position from which no plan is safe. Noise can also bias the accepted distribution and the weighted update even when every accepted trajectory is feasible.
+
+The horizon-3 result is a comparison at equal horizon and budget, not against the best classical controller. Each hardware configuration has been measured on one day.
 
 ## Repository contents
 
