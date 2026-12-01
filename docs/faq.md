@@ -244,9 +244,9 @@ The feasible plans that come out are close to equally likely, but not exactly. F
 
 For the smallest circuits, yes. Four circuits have a gain above 1 by more than three standard errors in both scans. They are the reduced circuits of N2M1, N3M1 and N3M2 and the standard circuit of N3M1, with gains from 1.02 to 1.43. Several larger reduced circuits are above 1 in one scan and below in the other. The standard five-move circuits are below 1 in both scans, with gains from 0.56 to 0.75.
 
-On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors, against 4 of 16 on November 27. Among them are the five-move problems C5 (1.16) and N5M1 (1.28), whose reduced circuits were near 1 in all scans.
+On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits), against 4 of 16 on November 27. The five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and 1.10) and reached 1.16 and 1.28 with relative-phase gates.
 
-The loss grows with the number of gates on average. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A, 0.70% in scan B and 0.55% in scan C. This is a fitted average over a whole circuit, not a measured property of single gates. There is no sharp gate count at which the gain drops below 1. The feasible fraction, the number of iterations and the layout of the circuit on the chip matter as well. For example, the 143-gate standard circuit of N3M1 saved rollouts in every scan, while the 113-gate reduced circuit of N4M2 did not in scan B.
+The loss grows with the number of gates on average. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A, 0.70% in scan B and 0.55% in scan C. This is a fitted average over a whole circuit, not a measured property of single gates, and the fit is only approximate: in scan C the chi-squared is about 1685 for 27 degrees of freedom, so the circuits scatter far more around the fitted line than their counting errors allow. The 0.55% is an effective decay parameter. There is no sharp gate count at which the gain drops below 1. The feasible fraction, the number of iterations and the layout of the circuit on the chip matter as well. For example, the 143-gate standard circuit of N3M1 saved rollouts in every scan, while the 113-gate reduced circuit of N4M2 did not in scan B.
 
 ### Would more iterations help?
 
@@ -362,7 +362,7 @@ With the five-move circuits on this device, the stored device samples did worse 
 | Predicted before the run, one iteration | 16.2 | 6.8 | 2.8 | 0.4 | 0.0 |
 | Ideal circuit, one iteration | 5.2 | 0.4 | 0.2 | 0.2 | 0.0 |
 
-Now the device samples gave fewer violations than classical sampling at every budget. The price of one iteration is a higher cost: its episodes without a violation cost 14.7 at six rollouts, against 11.7 for classical sampling. The adaptive sampler had the cost of classical sampling (11.5) and less than half its violations.
+Now the device samples gave fewer violations than classical sampling at every budget. The price of one iteration is a higher cost: its episodes without a violation cost 14.7 at six rollouts, against 11.7 for classical sampling. The adaptive sampler had about the cost of classical sampling (11.5) and less than half its violations. These costs are averages over episodes without a violation, and since the failure rates differ, they do not show equal overall cost.
 
 ### Why does the controller improve at horizon 3 although most of its circuits lose?
 
@@ -370,7 +370,7 @@ Because the violations come from a few planning problems, and those are the ones
 
 At position 2 at time 2, an obstacle will block positions 1, 2 and 3 three steps later. Only one of the eight plans, $+\,+\,+$, gets out of the way in time. The same happens at position 5 at time 7. Six random plans miss the one feasible plan with probability $0.875^6=0.45$. The controller then follows its stored plan, which was made before the obstacle came into view, and later reaches a position from which no plan is safe. On the device, the circuits of these two problems returned the feasible plan in 62% of the shots, a gain of about 1.65.
 
-At most other problems, most plans are feasible, and one iteration overshoots. The gains there go down to 0.04. When this happens the controller falls back to its stored plan, which is safe but not optimised. That is where the higher cost comes from. The adaptive sampler only calls the circuit when three classical draws find nothing, so it keeps the benefit at the hard problems and avoids the overshoot at the easy ones.
+At most other problems, most plans are feasible, and one iteration overshoots. The gains there go down to 0.04. When this happens the controller falls back to its stored plan, which did not raise the violations in the 500 replayed episodes but is not optimised. That is where the higher cost comes from. The adaptive sampler only calls the circuit when three classical draws find nothing, so it keeps the benefit at the hard problems and reduces the exposure to the overshoot at the easy ones.
 
 ### Is the horizon-3 result a fair comparison?
 

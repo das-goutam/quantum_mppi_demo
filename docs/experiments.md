@@ -17,7 +17,7 @@ This page keeps the detailed simulation and hardware comparisons together. Start
 |---|---|
 | Does the circuit do what the formula says? | Yes. The simulated circuits match $q_k=\sin^2((2k+1)\theta)$ exactly, and every hardware circuit is checked against the ideal output before it is submitted. |
 | Does amplification help the controller in simulation? | Yes, at small budgets and small gate noise. With a noise parameter of 0.001, violations at six rollouts per step fall from 12.3% to 0.3%. |
-| Does the real device save rollouts? | For short circuits. On November 27, four circuits of up to three moves did. On December 1, with relative-phase circuits, 15 of 28 circuits did, including two five-move problems. Problems where most plans are feasible did not. |
+| Does the real device save rollouts? | For short circuits. On November 27, four circuits of up to three moves did. On December 1, with relative-phase circuits, 15 of 28 circuits did (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard), including the five-move problems C5 and N5M1, which had already passed 1 on November 27. Problems where most plans are feasible did not. |
 | Does the real device help the controller? | It depends on the circuit size. At horizon 5 (November 27, 135 to 217 two-qubit gates), device samples gave more violations than classical sampling. At horizon 3 (December 1, 10 to 62 gates), they gave fewer at every budget, 14.8% against 42.6% at six rollouts. |
 | Can the device results be predicted? | Largely. Predictions written before the December 1 run from the November 27 noise fit matched the gains within 0.05 on average and the controller rates within two standard errors. |
 | Are the accepted samples uniform? | Close, but not exactly. Uniformity is rejected for several circuits, and one update is measurably biased. |
@@ -177,9 +177,9 @@ The second session tested two changes that the first one suggested. The relative
 | Measurement | Result |
 |---|---|
 | Relative-phase against reduced circuits, same job | Higher gain in 11 of 12 problems, unchanged in one. For example N4M1 1.34 → 1.78, N4M2 1.22 → 1.50, C5 1.02 → 1.16, N5M1 1.02 → 1.28. |
-| Circuits with gain above 1 by more than three standard errors | 15 of 28, against 4 of 16 on November 27. |
+| Circuits with gain above 1 by more than three standard errors | 15 of 28 (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard), against 4 of 16 on November 27. |
 | Prediction of the gain | Mean absolute error 0.05 for the 24 one-iteration circuits and 0.08 for all 28. Same side of 1 for 27 of 28. Two-iteration circuits did better than predicted. |
-| Error per two-qubit gate fitted to the scan | 0.55%, against 0.60% and 0.70% on November 27. |
+| Error per two-qubit gate fitted to the scan | 0.55% as an effective decay parameter (chi-squared about 1685 for 27 degrees of freedom, so only an approximate description), against 0.60% and 0.70% on November 27. |
 | Accepted distributions | Uniformity rejected for 10 of 15 circuits. Largest distance from uniform 0.061. The update of A5 is biased by about 0.065 with a standard error of 0.018. |
 | Controller replay at horizon 3, six rollouts per step | 14.8% violations with one iteration and 19.8% with the adaptive sampler, against 42.6% for classical sampling. Predicted: 16.2% and 23.6%. |
 

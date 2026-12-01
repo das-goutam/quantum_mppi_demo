@@ -21,9 +21,10 @@ An earlier pilot job (`dc4hkmdhdvas73bppe1g`, 24,000 shots, two circuits) is sto
 
 * **Rollout savings.** Amplified sampling with a classical check saves rollouts against uniform classical
   sampling for short circuits. On November 27 this held for four circuits of up to three moves. On
-  December 1 the relative-phase circuits raised the gain of 11 of 12 problems measured in the same job, and
-  two five-move problems saved rollouts for the first time (C5: 1.16, N5M1: 1.28). Problems where most plans
-  are feasible did not gain.
+  December 1 the relative-phase circuits raised the gain of 11 of 12 problems measured in the same job. The
+  five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and
+  1.10) and reached 1.16 and 1.28 with relative-phase gates. Problems where most plans are feasible did not
+  gain.
 * **Controller.** At a planning horizon of 5 (November 27), device samples gave more constraint violations
   than classical sampling. At a horizon of 3 (December 1), they gave fewer at every budget, for example
   14.8% against 42.6% at six rollouts per step. The predictions written before the run matched within
@@ -97,7 +98,8 @@ compiled circuits of the prediction. `compare_prediction.py` prints the comparis
   | N5M1, $k=2$ | 0.72 | 1.08 | 410 → 332 |
 
 * 15 of 28 circuits saved rollouts by more than three standard errors, against 4 of 16 on November 27.
-  The five-move relative-phase circuits of C5 and N5M1 are among them.
+  By variant this is 9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits. The five-move
+  relative-phase circuits of C5 and N5M1 are among them.
 * The predicted gain was off by 0.05 on average for the 24 circuits with one iteration, and by 0.08 over
   all 28. Prediction and measurement fell on the same side of 1 for 27 of 28 circuits. The model is too
   pessimistic for two iterations. N5M1 with two relative-phase iterations was predicted at 0.70 and
@@ -143,9 +145,10 @@ obstacle. Random sampling with six rollouts misses it with probability $0.875^6=
 then follows a stored plan that was made before the obstacle came into view and later runs into a
 position from which no plan is safe. The circuits of these two problems reached gains of 1.65 and 1.66. At
 the many problems where most plans are feasible, one iteration overshoots (gains down to 0.04) and the
-controller often falls back to its stored plan. That costs optimality, which is the higher cost above,
-but not safety. The adaptive sampler uses the circuit only where classical draws fail, so it keeps the
-benefit at the bottlenecks without the overshoot.
+controller often falls back to its stored plan. That raised the cost of the episodes without a violation,
+and in the 500 replayed episodes it did not raise the violations. The adaptive sampler uses the circuit
+only where classical draws fail, so it reduces the exposure to the overshoot while keeping the benefit at
+the bottlenecks.
 
 **Still to do.** The horizon-3 controller pools will be collected again on another day. The model is then
 fitted on one day and evaluated on the other.
