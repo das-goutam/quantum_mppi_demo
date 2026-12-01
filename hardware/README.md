@@ -231,6 +231,7 @@ python hardware/predict.py --horizon 3 --variant leanrp --scan-variant both   # 
 acceptance, gain and controller violation rates from the error per gate fitted to the stored scans. Run it
 on the day of the device run, before submitting, and commit the file it writes. The run then uses the same
 compiled circuits, so the comparison tests the noise model on circuits that it was not fitted to.
+The model is a global white-noise approximation with one fitted number per scan. Its derivation and its limits are in the [FAQ](../docs/faq.md#what-is-the-noise-model-behind-the-predictions-and-where-does-it-come-from).
 Compiled circuits are cached for one day, so run the prediction and the device run on the same day.
 
 After the run, compare the two:

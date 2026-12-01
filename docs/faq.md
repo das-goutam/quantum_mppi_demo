@@ -297,6 +297,21 @@ The clearest lever was fewer gates. On December 1 the relative-phase circuits ne
 
 It depends on its gate errors, and it cannot be told without a run. The circuits would have the same length, and a device with a lower two-qubit error would lose less per gate. The ranking of devices also changes with their calibration. All stored results are from `ibm_kingston`. Even there, the fitted error per gate changed from 0.60% (November 27) to 0.55% (December 1).
 
+### What is the noise model behind the predictions, and where does it come from?
+
+It is a modelling choice made for this study. It is not taken from a paper, and it is the simplest standard approximation, a global white-noise (global depolarizing) model.
+
+1. If each two-qubit gate fails independently with a small probability $\varepsilon$, a circuit with $G$ two-qubit gates runs without any failure with probability $(1-\varepsilon)^G\approx e^{-\varepsilon G}$. Call this $r$.
+2. When a failure happens, the output is assumed to be scrambled into a uniformly random plan. A random plan is feasible with probability $p$, the classical acceptance.
+3. The acceptance of the device is therefore
+$$\tilde q = r\,q + (1-r)\,p,\qquad r=e^{-\varepsilon G},$$
+where $q$ is the ideal amplified acceptance from an exact simulation.
+4. The gain follows by dividing by the cost of one shot, $\Gamma_k=\tilde q/\big((2k+1)\,p\big)$. The controller predictions replay the episodes with a sampler that accepts with probability $\tilde q$ and uses the same budgets as the device run.
+
+The only fitted number is $\varepsilon$, the same for every circuit, so the model cannot be tuned circuit by circuit. This is deliberate: a prediction made in advance can then fail. It was fitted to the two November 27 scans (0.60% and 0.70%) and fixed before the December 1 run. $G$ is the two-qubit gate count after compilation for the device, which `predict.py` obtains by compiling the circuits as `run_study.py` will.
+
+The model is an approximation. Real errors are not all scrambling and not independent per gate, and readout error, crosstalk and the choice of qubits matter. The fit of December 1 has a chi-squared of about 1685 for 27 degrees of freedom, so the circuits scatter far more than counting error allows. The model captures the average trend, and the fitted $\varepsilon$ is an effective decay parameter. The fit is made by `fit_decay` in `hardware/run_study.py`.
+
 ### Were the results predicted before the run?
 
 For December 1, yes. `hardware/predict.py` compiled the circuits of both jobs and predicted their results with the noise model fitted on November 27, in which a circuit with $G$ two-qubit gates returns the ideal output with probability $e^{-0.006\,G}$ and a uniformly random plan otherwise. The prediction file was committed to the repository before the jobs were submitted, and the device ran the same compiled circuits.
