@@ -8,17 +8,21 @@ Two experiments, each one job.
          MPPI update, and it fits how fast the device noise grows with the gate count.
          This is the quantitative check of the noise analysis.
 
-  loop   Closed-loop MPPI on the corridor task of the paper (18 steps, horizon 5). Shots of
-         the circuit of every planning problem that the controller can reach are drawn on the
-         device first. The closed loop then consumes them, every shot at most once per run.
-         The samples have the same distribution as samples drawn while the loop runs, since
-         the circuit of a planning step depends only on the state and the time.
+  loop   Closed-loop MPPI on the corridor task of the paper (18 steps, horizon 5 unless
+         --horizon is given). Shots of the circuit of every planning problem that the
+         controller can reach are drawn on the device first. The closed loop then consumes
+         them, every shot at most once per run. The samples have the same distribution as
+         samples drawn while the loop runs, since the circuit of a planning step depends
+         only on the state and the time.
 
 Circuits. "full" is the circuit of the paper. "lean" is the same algorithm with the flag
 gadgets simplified by what the planner already knows: a flag that cannot fire is removed,
 and a flag may also mark register values that no safe path can reach when that makes the
 gadget cheaper. Before anything is sent, every circuit is checked on an ideal simulator to
-give exactly the ideal amplified distribution.
+give exactly the ideal amplified distribution and the ideal final state. "leanrp" is the
+lean circuit with every Toffoli gate of the rollout replaced by a three-CNOT gate that is
+correct up to a relative phase. These phases cancel because the rollout is always followed
+by a diagonal operation and by its own inverse.
 
 Typical use (from the repository root, after  python hardware/run_ibm.py --save-account)
   python hardware/run_study.py usage                    # processor time used so far
@@ -28,6 +32,8 @@ Typical use (from the repository root, after  python hardware/run_ibm.py --save-
   python hardware/run_study.py loop --dry-run
   python hardware/run_study.py loop
   python hardware/run_study.py scan --suppress          # optional repeat with error suppression
+  python hardware/run_study.py scan --variant both --dry-run            # lean and leanrp side by side
+  python hardware/run_study.py loop --horizon 3 --variant leanrp --dry-run   # shorter horizon, cheaper circuits
   python hardware/run_study.py collect <job id>         # collect a job that was submitted earlier
   python hardware/run_study.py report                   # redo the analysis and figures of saved results
 
@@ -144,7 +150,7 @@ def flag_sets(problem):
     return out
 
 
-def _set_flag(qc, y, flag, values):
+def _set_flag(qc, y, flag, values, rp=False):
     values = frozenset(values)
     if not values:
         return
@@ -168,16 +174,22 @@ def _set_flag(qc, y, flag, values):
         zeros = [b for b in range(2) if not (value >> b) & 1]
         for b in zeros:
             qc.x(y[b])
-        qc.ccx(y[0], y[1], flag)
+        (qc.rccx if rp else qc.ccx)(y[0], y[1], flag)
         for b in zeros:
             qc.x(y[b])
 
 
-def _lean_rollout(problem, z, y, f, sets):
-    qc = QuantumCircuit(z, y, f)
+def lean_rollout_steps(problem, z, y, f, sets, rp=False):
+    """The reduced rollout as one circuit per move: the position update, then the flag of that step.
+
+    rp=True uses Toffoli gates that are correct up to a relative phase. The rollout is
+    always followed by a diagonal operation and by its own inverse, where these phases cancel."""
+    steps = []
     start_bit0 = (problem.x // 2) & 1
     j = 0
     for t in range(problem.N):
+        qc = QuantumCircuit(z, y, f)
+        toffoli = qc.rccx if rp else qc.ccx
         even = (problem.x + t) % 2 == 0
         if even:                                 # even position: the move -1 (z = 0) decrements y
             qc.x(z[t])
@@ -192,15 +204,24 @@ def _lean_rollout(problem, z, y, f, sets):
                 qc.cx(z[t], y[0])
         elif even:
             qc.cx(z[t], y[0])
-            qc.ccx(z[t], y[0], y[1])
+            toffoli(z[t], y[0], y[1])
         else:                                    # odd position: the move +1 (z = 1) increments y
-            qc.ccx(z[t], y[0], y[1])
+            toffoli(z[t], y[0], y[1])
             qc.cx(z[t], y[0])
         if even:
             qc.x(z[t])
         if sets[t]:
-            _set_flag(qc, y, f[j], sets[t])
+            _set_flag(qc, y, f[j], sets[t], rp)
             j += 1
+        steps.append(qc)
+    return steps
+
+
+def _lean_rollout(problem, z, y, f, sets, rp=False):
+    """The reduced rollout of all moves, see lean_rollout_steps."""
+    qc = QuantumCircuit(z, y, f)
+    for step in lean_rollout_steps(problem, z, y, f, sets, rp):
+        qc.compose(step, inplace=True)
     return qc
 
 
@@ -234,7 +255,7 @@ def _flip_if_all_zero(qc, qubits, clean=()):
     qc.x(qubits)
 
 
-def lean_circuit(problem, k):
+def lean_circuit(problem, k, rp=False):
     sets = flag_sets(problem)
     m = sum(1 for s in sets if s)
     z = QuantumRegister(problem.N, "z")
@@ -245,7 +266,7 @@ def lean_circuit(problem, k):
         if ((problem.x // 2) >> b) & 1:
             qc.x(y[b])
     qc.h(z)
-    rollout = _lean_rollout(problem, z, y, f, sets)
+    rollout = _lean_rollout(problem, z, y, f, sets, rp)
     for _ in range(k):
         qc.barrier()
         qc.compose(rollout, inplace=True)
@@ -262,7 +283,7 @@ def logical_circuit(problem, k, variant):
     if variant == "full":
         qc = sampler_circuit(problem, depth=k, measure=False)
     else:
-        qc = lean_circuit(problem, k)
+        qc = lean_circuit(problem, k, rp=(variant == "leanrp"))
     c = ClassicalRegister(problem.N, "c")
     qc.add_register(c)
     qc.barrier()
@@ -281,6 +302,32 @@ def ideal_distribution(problem, k):
     inside = q / M
     outside = (1 - q) / (D - M) if D > M else 0.0
     return np.where(feas, inside, outside), q
+
+
+def state_error(problem, k, variant):
+    """One minus the overlap of the circuit's final state with the ideal final state.
+
+    The ideal state has the amplified amplitudes on the sign register and all other qubits
+    back in their initial values. This tests phases and the work registers, which the
+    outcome probabilities alone do not."""
+    qc = logical_circuit(problem, k, variant).remove_final_measurements(inplace=False)
+    state = Statevector(qc).data
+    feas = problem.feasible_mask
+    M, D = int(feas.sum()), problem.n_codewords
+    angle = (2 * k + 1) * np.arcsin(np.sqrt(M / D))
+    inside = np.sin(angle) / np.sqrt(M) if M else 0.0
+    outside = np.cos(angle) / np.sqrt(D - M) if D > M else 0.0
+    target = np.zeros(len(state), dtype=complex)
+    offset = (problem.x // 2) << problem.N                 # the position register keeps its start value
+    target[offset + np.arange(D)] = np.where(feas, inside, outside)
+    return float(1.0 - abs(np.vdot(target, state)))
+
+
+def circuit_fingerprint(qc):
+    """Hash of the gate sequence, so that a changed circuit is never served from the cache."""
+    text = repr([(inst.operation.name, [float(p) for p in inst.operation.params],
+                  [qc.find_bit(q).index for q in inst.qubits]) for inst in qc.data])
+    return hashlib.sha1(text.encode()).hexdigest()
 
 
 def ideal_error(problem, k, variant):
@@ -354,10 +401,12 @@ def compile_circuits(items, backend, tries, cache_tag, quiet=False):
         key = (spec_key(item["spec"]), item["k"], item["variant"])
         if key not in done:
             problem = problem_from_spec(item["spec"])
-            err = ideal_error(problem, item["k"], item["variant"])
+            err = max(ideal_error(problem, item["k"], item["variant"]),
+                      state_error(problem, item["k"], item["variant"]))
             if err > 1e-9:
                 sys.exit(f"Internal check failed: circuit {key} deviates from the ideal distribution by {err:.2e}")
-            digest = hashlib.sha1(repr((key, cache_tag, tries)).encode()).hexdigest()[:16]
+            logical = logical_circuit(problem, item["k"], item["variant"])
+            digest = hashlib.sha1(repr((key, cache_tag, tries, circuit_fingerprint(logical))).encode()).hexdigest()[:16]
             path = os.path.join(OUT_DIR, "cache", f"{digest}.qpy")
             best = None
             if os.path.exists(path):
@@ -367,7 +416,6 @@ def compile_circuits(items, backend, tries, cache_tag, quiet=False):
                 except Exception:
                     best = None
             if best is None:
-                logical = logical_circuit(problem, item["k"], item["variant"])
                 for s in range(tries if item["k"] > 0 else 1):
                     pm = generate_preset_pass_manager(optimization_level=3, backend=backend, seed_transpiler=s)
                     isa = pm.run(logical)
@@ -412,7 +460,9 @@ def complementary_masks(N, rows, rng):
 # ----------------------------------------------------------------------------------------
 # plans
 # ----------------------------------------------------------------------------------------
-def scan_plan(shots_per_row, seed):
+def scan_plan(shots_per_row, seed, reduced="lean"):
+    """reduced: "lean", "leanrp", or "both". Selects the reduced circuits of the scan."""
+    swap = {"lean": ("lean",), "leanrp": ("leanrp",), "both": ("lean", "leanrp")}[reduced]
     rng = np.random.default_rng(seed)
     plan = []
     for name, N, x, obstacles, variants, ks in SCAN:
@@ -420,8 +470,9 @@ def scan_plan(shots_per_row, seed):
         spec = spec_of(problem)
         plan.append(dict(name=name, spec=spec, k=0, variant="lean", masks=[0], twirl=[0],
                          shots=shots_per_row))
+        variants = [w for v in variants for w in (swap if v == "lean" else (v,))]
         for variant in variants:
-            for k in (ks if variant == "lean" else (1,)):
+            for k in (ks if variant != "full" else (1,)):
                 masks = [0] * SCAN_ROWS_PLAIN + complementary_masks(N, SCAN_ROWS_TWIRL, rng)
                 twirl = [0] * SCAN_ROWS_PLAIN + [1] * SCAN_ROWS_TWIRL
                 plan.append(dict(name=name, spec=spec, k=k, variant=variant, masks=masks, twirl=twirl,
@@ -429,8 +480,9 @@ def scan_plan(shots_per_row, seed):
     return plan
 
 
-def loop_task():
-    return CorridorTask()          # the task of the paper: 18 steps, horizon 5
+def loop_task(horizon=5):
+    """The corridor task of the paper: 18 steps. The paper uses a planning horizon of 5."""
+    return CorridorTask(plan_steps=horizon)
 
 
 def reachable_problems(task):
@@ -565,10 +617,10 @@ def closed_loop_runs(task, quantum, episodes, budgets, seed, with_classical=True
     return rows, example
 
 
-def loop_plan(shots_per_row, episodes, budgets, eps, seed, gates_of_key=None):
+def loop_plan(shots_per_row, episodes, budgets, eps, seed, gates_of_key=None, horizon=5, variant="lean"):
     """Circuits of the closed loop and the number of shots of each. The shot numbers come
     from a trial of the closed loop with the stand-in sampler, with a margin of 30 percent."""
-    task = loop_task()
+    task = loop_task(horizon)
     problems = {}
     for problem in reachable_problems(task):
         problems.setdefault(spec_key(spec_of(problem)), problem)
@@ -587,7 +639,7 @@ def loop_plan(shots_per_row, episodes, budgets, eps, seed, gates_of_key=None):
     plan = []
     for key, problem in problems.items():
         rows = max(2, math.ceil(1.3 * demand.get(key, 0) / shots_per_row))
-        plan.append(dict(name=f"x{problem.x}t{problem.t}", spec=spec_of(problem), k=1, variant="lean",
+        plan.append(dict(name=f"x{problem.x}t{problem.t}", spec=spec_of(problem), k=1, variant=variant,
                          masks=complementary_masks(problem.N, rows, rng), twirl=[1] * rows,
                          shots=shots_per_row))
     return plan
@@ -728,7 +780,7 @@ def execute(kind, plan, backend, backend_name, service, args, extra):
     print("  every circuit reproduces the ideal distribution on an ideal simulator")
     if kind == "scan":
         for i in amplified:
-            print(f"    {i['name']:<5} {i['variant']:<4} k={i['k']}: {i['two_qubit_gates']:>4} two-qubit gates, "
+            print(f"    {i['name']:<5} {i['variant']:<6} k={i['k']}: {i['two_qubit_gates']:>4} two-qubit gates, "
                   f"depth {i['depth']}")
     manifest = dict(kind=kind, backend=backend_name, submitted=datetime.datetime.now().isoformat(timespec="seconds"),
                     suppress=bool(args.suppress), plan=strip(plan), **extra)
@@ -910,7 +962,7 @@ def analyse(record):
 
 
 def analyse_loop(record, rows):
-    task = loop_task()
+    task = loop_task(record.get("horizon", 5))
     rng = np.random.default_rng(11)
     pools, r_of = {}, {}
     for item, counts in zip(record["plan"], record["counts"]):
@@ -946,7 +998,7 @@ def print_report(record):
     rows = an["rows"]
     print(f"\n{record['kind']} on {record['backend']}" + ("  (STAND-IN MODEL, NOT DEVICE DATA)" if record.get("note") else ""))
     if record["kind"] == "scan":
-        head = (f"{'name':<6}{'circ':<5}{'k':>2}{'arm':>6}{'2q':>5}{'shots':>7}{'accept':>8}{'ideal':>7}"
+        head = (f"{'name':<6}{'circ':<7}{'k':>2}{'arm':>6}{'2q':>5}{'shots':>7}{'accept':>8}{'ideal':>7}"
                 f"{'gain':>7}{'+/-':>6}{'ideal':>6}{'r':>7}{'need':>6}{'unif p':>8}{'TV':>7}{'TV0':>7}"
                 f"{'nu_hat':>8}{'+/-':>7}{'nu':>7}")
         print(head)
@@ -954,7 +1006,7 @@ def print_report(record):
         for r in rows:
             if r["k"] == 0 and r["arm"] != "all":
                 continue
-            print(f"{r['name']:<6}{r['variant']:<5}{r['k']:>2}{r['arm']:>6}{r['two_qubit_gates']:>5}{r['shots']:>7}"
+            print(f"{r['name']:<6}{r['variant']:<7}{r['k']:>2}{r['arm']:>6}{r['two_qubit_gates']:>5}{r['shots']:>7}"
                   f"{r['accept']:>8.3f}{r['accept_ideal']:>7.3f}{fmt(r.get('gain'), 2)}{fmt(r.get('gain_se'), 2, 6)}"
                   f"{fmt(r.get('gain_ideal'), 2, 6)}{fmt(r.get('r'), 2)}{fmt(r.get('r_needed'), 2, 6)}"
                   f"{fmt(r.get('p_value'), 3, 8)}{fmt(r.get('tv'))}{fmt(r.get('tv_if_uniform'))}"
@@ -1016,7 +1068,8 @@ def make_figures(record, stem):
     if pooled:
         fig, (a, b) = plt.subplots(1, 2, figsize=(7.0, 2.7))
         style = {("lean", 1): ("o", "C0", "lean, $k=1$"), ("lean", 2): ("^", "C0", "lean, $k=2$"),
-                 ("full", 1): ("s", "C3", "full, $k=1$")}
+                 ("full", 1): ("s", "C3", "full, $k=1$"),
+                 ("leanrp", 1): ("D", "C2", "leanrp, $k=1$"), ("leanrp", 2): ("v", "C2", "leanrp, $k=2$")}
         seen = set()
         for r in pooled:
             if r.get("r") is None:
@@ -1054,7 +1107,7 @@ def make_figures(record, stem):
         fig.savefig(files[-1])
         plt.close(fig)
     if record["kind"] == "loop" and an.get("loop"):
-        task = loop_task()
+        task = loop_task(record.get("horizon", 5))
         runs, example = an["loop"]["runs"], an["loop"]["example"]
         fig, (a, b) = plt.subplots(1, 2, figsize=(7.0, 2.6), gridspec_kw=dict(width_ratios=[1, 1.5]))
         looks = {"classical": ("k", "o", "-"), "device, k = 1": ("C0", "s", "-"), "device, adaptive": ("C3", "^", "-"),
@@ -1097,7 +1150,7 @@ def make_figures(record, stem):
 # ----------------------------------------------------------------------------------------
 def cmd_scan(args):
     backend, name, service = get_backend(args)
-    plan = scan_plan(args.shots or SCAN_SHOTS_PER_ROW, args.seed)
+    plan = scan_plan(args.shots or SCAN_SHOTS_PER_ROW, args.seed, reduced=args.variant)
     execute("scan", plan, backend, name, service, args, extra={})
 
 
@@ -1105,11 +1158,14 @@ def cmd_loop(args):
     backend, name, service = get_backend(args)
     shots, episodes = args.shots or LOOP_SHOTS_PER_ROW, args.episodes
     print("Sizing the shot pools with a trial of the closed loop ...")
-    draft = loop_plan(shots, episodes, LOOP_BUDGETS, args.eps, args.seed)
+    choice = dict(horizon=args.horizon, variant=args.variant)
+    print(f"Planning horizon {args.horizon}, circuit {args.variant}")
+    draft = loop_plan(shots, episodes, LOOP_BUDGETS, args.eps, args.seed, **choice)
     compile_circuits(draft, backend, args.tries, cache_tag=(name, datetime.date.today().isoformat()), quiet=True)
     gates = {spec_key(i["spec"]): i["two_qubit_gates"] for i in draft}
-    plan = loop_plan(shots, episodes, LOOP_BUDGETS, args.eps, args.seed, gates_of_key=gates)
-    execute("loop", plan, backend, name, service, args, extra=dict(episodes=episodes, budgets=list(LOOP_BUDGETS)))
+    plan = loop_plan(shots, episodes, LOOP_BUDGETS, args.eps, args.seed, gates_of_key=gates, **choice)
+    execute("loop", plan, backend, name, service, args,
+            extra=dict(episodes=episodes, budgets=list(LOOP_BUDGETS), **choice))
 
 
 def cmd_collect(args):
@@ -1175,8 +1231,15 @@ def main():
         p.add_argument("--eps", type=float, default=EPS_DEFAULT, help="error per two-qubit gate of the stand-in")
         p.add_argument("--yes", action="store_true", help="submit without asking")
         p.add_argument("--seed", type=int, default=2026)
+        if name == "scan":
+            p.add_argument("--variant", choices=("lean", "leanrp", "both"), default="lean",
+                           help="reduced circuits of the scan (default lean, as in the stored runs)")
         if name == "loop":
             p.add_argument("--episodes", type=int, default=LOOP_EPISODES)
+            p.add_argument("--horizon", type=int, choices=(2, 3, 4, 5), default=5,
+                           help="planning horizon of the controller (default 5, as in the stored run)")
+            p.add_argument("--variant", choices=("lean", "leanrp"), default="lean",
+                           help="circuit of the controller (default lean, as in the stored run)")
     p = sub.add_parser("collect")
     p.add_argument("job_id")
     p = sub.add_parser("report")

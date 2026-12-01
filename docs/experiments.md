@@ -1,6 +1,6 @@
 # Experiments and results
 
-[Overview](../README.md) · [Method](how_it_works.md) · [Hardware instructions](../hardware/README.md)
+[Overview](../README.md) · [Method](how_it_works.md) · [Worked example](worked_example.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md) · [Hardware instructions](../hardware/README.md)
 
 This page keeps the detailed simulation and hardware comparisons together. Start with the [overview](../README.md) for the task and a single example to run.
 
@@ -148,7 +148,7 @@ Total variation distance measures the difference between probability distributio
 
 ### Controller replay procedure
 
-1. Construct and compile circuits for 28 state–time planning problems.
+1. Construct and compile circuits for the 28 distinct planning problems of the task. The controller can reach 38 pairs of state and time, and pairs with the same constraints ahead share a problem.
 2. Measure the circuits on the processor and store a separate sample pool for each problem.
 3. Run the 18-step controller classically, drawing from the pool for the current planning problem.
 4. Verify each sequence and compute the control update from accepted samples.
@@ -181,6 +181,10 @@ Verification applies to the stated model and prediction horizon. The controller 
 |---|---|
 | `tutorial.ipynb` | Tutorial with saved outputs |
 | `docs/how_it_works.md` | Derivation and implementation details |
+| `docs/worked_example.md` | One circuit run followed gate by gate, with all numbers |
+| `docs/faq.md` | Questions and answers |
+| `docs/code_guide.md` | Organisation of the code, stored data, and how to change the experiment |
+| `docs/circuits/` | Drawings of every circuit and a table of their measured results |
 | `qmppi/corridor.py` | Task, classical rollout, and exact update |
 | `qmppi/circuits.py` | Reversible rollout, phase oracle, and amplification circuit |
 | `qmppi/samplers.py` | Classical, quantum, and adaptive samplers |

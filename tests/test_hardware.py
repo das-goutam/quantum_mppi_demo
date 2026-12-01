@@ -72,3 +72,116 @@ def test_every_job_has_a_manifest():
     for path in glob.glob(os.path.join(RESULTS, "*_ibm_kingston_*.json")):
         job = load(path)["job_id"]
         assert os.path.exists(os.path.join(RESULTS, f"job_{job}.json"))
+
+
+@pytest.mark.parametrize("entry", rs.SCAN, ids=[e[0] for e in rs.SCAN])
+def test_relative_phase_circuits_give_the_ideal_final_state(entry):
+    name, N, x, obstacles, variants, ks = entry
+    problem = rs.scan_problem(N, obstacles, x)
+    for k in ks:
+        for variant in ("lean", "leanrp"):
+            assert rs.ideal_error(problem, k, variant) < 1e-9
+            assert rs.state_error(problem, k, variant) < 1e-9
+
+
+@pytest.mark.parametrize("horizon", [3, 5])
+def test_relative_phase_circuit_for_every_planning_problem_of_the_task(horizon):
+    for problem in rs.reachable_problems(rs.loop_task(horizon)):
+        assert problem.N <= horizon
+        assert rs.state_error(problem, 1, "leanrp") < 1e-9
+
+
+def test_relative_phase_circuits_use_fewer_two_qubit_gates():
+    from qiskit import transpile
+    for name, N, x, obstacles, variants, ks in rs.SCAN:
+        problem = rs.scan_problem(N, obstacles, x)
+        count = {}
+        for variant in ("lean", "leanrp"):
+            qc = transpile(rs.logical_circuit(problem, 1, variant), basis_gates=["cx", "u"],
+                           optimization_level=1, seed_transpiler=0)
+            count[variant] = qc.count_ops().get("cx", 0)
+        assert count["leanrp"] <= count["lean"], name
+
+
+def test_state_check_detects_a_wrong_phase(monkeypatch):
+    name, N, x, obstacles, variants, ks = next(e for e in rs.SCAN if e[0] == "A5")
+    problem = rs.scan_problem(N, obstacles, x)
+    original = rs.logical_circuit
+
+    def faulty(problem, k, variant):
+        good = original(problem, k, variant)
+        bad = good.remove_final_measurements(inplace=False)
+        bad.s(0)                               # changes a phase and leaves every probability unchanged
+        bad.add_register(*good.cregs)
+        bad.measure(range(problem.N), range(problem.N))
+        return bad
+
+    monkeypatch.setattr(rs, "logical_circuit", faulty)
+    assert rs.ideal_error(problem, 1, "lean") < 1e-9
+    assert rs.state_error(problem, 1, "lean") > 1e-3
+
+
+def test_cache_key_depends_on_the_circuit():
+    name, N, x, obstacles, variants, ks = rs.SCAN[0]
+    problem = rs.scan_problem(N, obstacles, x)
+    prints = {v: rs.circuit_fingerprint(rs.logical_circuit(problem, 1, v)) for v in ("lean", "leanrp", "full")}
+    assert len(set(prints.values())) == 3
+
+
+def test_scan_plan_variants():
+    lean = rs.scan_plan(1500, 0)
+    both = rs.scan_plan(1500, 0, reduced="both")
+    assert {i["variant"] for i in lean} == {"lean", "full"}
+    assert {i["variant"] for i in both} == {"lean", "leanrp", "full"}
+    assert [(i["name"], i["k"], i["variant"]) for i in both if i["variant"] != "leanrp"] == \
+           [(i["name"], i["k"], i["variant"]) for i in lean]
+
+
+def test_loop_plan_takes_horizon_and_variant():
+    plan = rs.loop_plan(500, 5, (6,), rs.EPS_DEFAULT, 0, horizon=3, variant="leanrp")
+    assert plan and all(i["variant"] == "leanrp" and len(i["spec"]["safe"]) <= 3 for i in plan)
+
+
+def test_rollout_steps_compose_to_the_rollout():
+    from qiskit import QuantumRegister
+    for problem in rs.reachable_problems(rs.loop_task()):
+        sets = rs.flag_sets(problem)
+        m = sum(1 for s in sets if s)
+        z, y, f = QuantumRegister(problem.N, "z"), QuantumRegister(2, "y"), QuantumRegister(max(m, 1), "f")
+        steps = rs.lean_rollout_steps(problem, z, y, f, sets)
+        assert len(steps) == problem.N
+        assert sum(len(step.data) for step in steps) == len(rs._lean_rollout(problem, z, y, f, sets).data)
+
+
+def test_drawings_show_the_circuits_of_the_study():
+    import draw_circuits as dc
+    for name, N, x, obstacles, variants, ks in rs.SCAN:
+        problem = rs.scan_problem(N, obstacles, x)
+        for variant in list(variants) + ["leanrp"]:
+            staged = dc.staged_circuit(problem, 1, variant)          # raises if the drawing differs
+            assert dc.gate_list(staged) == dc.gate_list(rs.logical_circuit(problem, 1, variant))
+            assert sum(1 for ins in staged.data if ins.operation.name == "barrier") == 5
+
+
+def test_catalogue_counts_of_the_controller_task():
+    groups = {}
+    for problem in rs.reachable_problems(rs.loop_task()):
+        groups.setdefault(rs.spec_key(rs.spec_of(problem)), []).append(problem)
+    assert sum(len(members) for members in groups.values()) == 38
+    assert len(groups) == 28
+    assert sum(1 for members in groups.values() if members[0].n_feasible > 0) == 24
+
+
+@pytest.mark.parametrize("name", ["N2M1", "N3M1", "N4M2"])
+def test_walkthrough_follows_the_circuit_of_the_study(name):
+    import make_walkthrough as mw
+    w = mw.Walkthrough(name)                                         # raises if the circuit differs
+    probabilities = w.steps[-1]["amp"] ** 2
+    assert np.allclose(probabilities, rs.ideal_distribution(w.problem, 1)[0], atol=1e-9)
+    assert abs(probabilities[w.feasible].sum() - w.q) < 1e-9
+    start = w.x0 // 2
+    for index, step in enumerate(w.steps):
+        if step["stage"] in ("Start", "Hadamard", "Reflect", "Measure") or step["heading"].endswith("undo move 1"):
+            assert all(work in (start, None) for work in step["work"]), index    # position at start, flags at zero
+    marked = next(step for step in w.steps if step["stage"] == "Mark")
+    assert np.array_equal(marked["amp"] < 0, w.feasible)

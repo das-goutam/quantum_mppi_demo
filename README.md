@@ -14,6 +14,10 @@ A point moves one cell up or down in a corridor with moving obstacles. The contr
 2. **Classical computer:** check each measured sequence against the model, discard infeasible plans, and give lower-cost plans more weight.
 3. **Controller:** use the weighted estimate to choose one move, then repeat from the new state. If no plan is accepted, it follows a stored plan when one is available.
 
+![One circuit run, stage by stage, for a three-move planning problem](figures/circuit_walkthrough.gif)
+
+The animation follows one circuit run for a small planning problem with three moves and one feasible plan. The [worked example](docs/worked_example.md) explains every stage with its numbers.
+
 We implemented the circuits in Qiskit and tested them in simulation and on IBM hardware. For the hardware controller experiment, samples were collected first and then used in a **classical replay**. The processor was not called at every control step.
 
 ## What we found
@@ -44,6 +48,10 @@ To read without installing anything, open the [tutorial notebook with saved outp
 | To understand or run | Start here |
 |---|---|
 | The circuit and control update, step by step | [How it works](docs/how_it_works.md) |
+| One circuit run followed gate by gate, with all numbers | [Worked example](docs/worked_example.md) |
+| Short answers to common questions | [Questions and answers](docs/faq.md) |
+| Drawings and measured results of every circuit | [Circuit catalogue](docs/circuits/README.md) |
+| How the code is organised and how to change it | [Code guide](docs/code_guide.md) |
 | Simulation examples, equations, and result tables | [Experiments](docs/experiments.md) |
 | IBM measurements, replay, and device instructions | [Hardware experiments](hardware/README.md) |
 | Recorded outputs and data | [Results](results/README.md) |

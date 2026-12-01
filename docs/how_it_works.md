@@ -1,6 +1,6 @@
 # How it works
 
-[Overview](../README.md) · [Tutorial notebook](../tutorial.ipynb) · [Experiment results](experiments.md) · [Hardware instructions](../hardware/README.md)
+[Overview](../README.md) · [Worked example](worked_example.md) · [Questions and answers](faq.md) · [Circuit catalogue](circuits/README.md) · [Code guide](code_guide.md) · [Tutorial notebook](../tutorial.ipynb) · [Experiment results](experiments.md) · [Hardware instructions](../hardware/README.md)
 
 ## 1. Plan five moves and execute one
 
@@ -54,6 +54,8 @@ One Grover iteration performs four operations:
 4. Reflect the move amplitudes about their mean.
 
 ![Reversible rollout and constraint flags](../figures/rollout_circuit.png)
+
+The [worked example](worked_example.md) follows these four operations gate by gate for a three-move problem and gives the amplitude of every plan after each of them.
 
 On an ideal device, the probability of accepting a measurement after $k$ iterations is
 
