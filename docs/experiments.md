@@ -236,7 +236,7 @@ The horizon-3 result is a comparison at equal horizon and budget, not against th
 
 | Path | Contents |
 |---|---|
-| `tutorial.ipynb` | Tutorial with saved outputs |
+| `tutorial.ipynb` | Tutorial with saved outputs: the sampler step by step in simulation, then the stored hardware results |
 | `docs/how_it_works.md` | Derivation and implementation details |
 | `docs/worked_example.md` | One circuit run followed gate by gate, with all numbers |
 | `docs/faq.md` | Questions and answers |

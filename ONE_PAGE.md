@@ -62,7 +62,7 @@ python examples/03_closed_loop.py
 
 The script compares classical sampling with an ideal quantum-circuit simulation over an 18-step episode. It prints the proposed and accepted sample counts at each step and saves the trajectories in `figures/closed_loop.png` and `figures/episode_storyboard.png`. It also writes `results/closed_loop_episode.json`.
 
-To read without installing anything, open the [tutorial notebook with saved outputs](tutorial.ipynb).
+To read without installing anything, open the [tutorial notebook with saved outputs](tutorial.ipynb). It builds the sampler step by step in simulation and ends with the stored IBM hardware results.
 
 ### Further details
 
@@ -863,7 +863,7 @@ The horizon-3 result is a comparison at equal horizon and budget, not against th
 
 | Path | Contents |
 |---|---|
-| `tutorial.ipynb` | Tutorial with saved outputs |
+| `tutorial.ipynb` | Tutorial with saved outputs: the sampler step by step in simulation, then the stored hardware results |
 | `docs/how_it_works.md` | Derivation and implementation details |
 | `docs/worked_example.md` | One circuit run followed gate by gate, with all numbers |
 | `docs/faq.md` | Questions and answers |
