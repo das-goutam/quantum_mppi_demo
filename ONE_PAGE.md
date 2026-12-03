@@ -45,9 +45,10 @@ We implemented the circuits in Qiskit and tested them in simulation and on IBM h
 
 - In simulation, amplification reduced constraint violations at small sampling budgets.
 - **IBM hardware, November 27.** Some small circuits needed fewer counted model evaluations per accepted plan. The standard five-step circuits did not. In controller replay with a five-step horizon, the hardware samples gave more constraint violations than classical sampling at the smallest tested budget (17.4% against 11.4%).
-- **IBM hardware, December 1.** Circuits with cheaper relative-phase Toffoli gates saved model evaluations in 15 of 28 circuits (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits). With a three-step horizon, whose circuits are much shorter, the hardware samples gave fewer constraint violations than classical sampling at every budget (14.8% against 42.6% at the smallest). Both results had been predicted, and the predictions committed, before the run.
+- **IBM hardware, December 1.** Circuits with cheaper relative-phase Toffoli gates saved model evaluations in 15 of 28 circuits (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits). With a three-step horizon, whose circuits are much shorter, the hardware samples gave fewer constraint violations than classical sampling at every budget (14.8% against 42.6% for classical sampling with replacement at the smallest). Both results had been predicted, and the predictions committed, before the run.
+- **IBM hardware, December 3, pre-registered repeat.** The horizon-3 controller pools were collected again, with the protocol and the pass criteria committed before the job ([pre-registration](prereg/E2_ibm_repeat.md)). The device was noisier (0.79% effective error per two-qubit gate against 0.61% for the same circuits on December 1). All registered hypotheses held: at six rollouts the device samples gave 15.6% violations (95% interval 12.5% to 19.1%), against 23.3% for classical sampling without replacement and 39.7% with replacement. The margin over sampling without replacement shrank, as the pre-registered sensitivity analysis predicted.
 
-**Verdict.** On today's hardware, amplified sampling with a classical check helps where the circuits are short and feasible plans are rare. It loses where circuits are long or feasible plans are common. The December 1 controller result compares samplers at the same horizon: classical sampling with the longer horizon still had fewer violations. Accepted samples are close to uniform but measurably biased for some circuits, and each hardware configuration has been measured on one day so far. These results do not establish a runtime advantage or guaranteed safety, and the example is small enough to solve exactly on a classical computer. [Detailed results and comparisons](#part-experiments).
+**Verdict.** On today's hardware, amplified sampling with a classical check helps where the circuits are short and feasible plans are rare. It loses where circuits are long or feasible plans are common. The December 1 controller result compares samplers at the same horizon: classical sampling with the longer horizon still had fewer violations. Accepted samples are close to uniform but measurably biased for some circuits, and only the horizon-3 controller result has been measured twice (December 1 and 3). Classical sampling without replacement, which never draws the same plan twice, is a stronger baseline than sampling with replacement and removes all violations at eight rollouts, where it enumerates all eight plans. These results do not establish a runtime advantage or guaranteed safety, and the example is small enough to solve exactly on a classical computer. [Detailed results and comparisons](#part-experiments).
 
 ### Try it
 
@@ -806,7 +807,7 @@ The second session tested two changes that the first one suggested. The relative
 | Measurement | Result |
 |---|---|
 | Relative-phase against reduced circuits, same job | Higher gain in 11 of 12 problems, unchanged in one. For example N4M1 1.34 → 1.78, N4M2 1.22 → 1.50, C5 1.02 → 1.16, N5M1 1.02 → 1.28. |
-| Circuits with gain above 1 by more than three standard errors | 15 of 28 (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard), against 4 of 16 on November 27. |
+| Circuits with gain above 1 by more than three standard errors | 15 of 28 (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard). The 16 circuits of the November scans gave 6 of 16 here, against 8 of 16 in scan A and 4 of 16 in scan B, so the higher count comes from the relative-phase circuits. |
 | Prediction of the gain | Mean absolute error 0.05 for the 24 one-iteration circuits and 0.08 for all 28. Same side of 1 for 27 of 28. Two-iteration circuits did better than predicted. |
 | Error per two-qubit gate fitted to the scan | 0.55% as an effective decay parameter (chi-squared about 1685 for 27 degrees of freedom, so only an approximate description), against 0.60% and 0.70% on November 27. |
 | Accepted distributions | Uniformity rejected for 10 of 15 circuits. Largest distance from uniform 0.061. The update of A5 is biased by about 0.065 with a standard error of 0.018. |
@@ -826,7 +827,7 @@ The one-iteration sampler pays for its lower violation rate with cost. Its episo
 
 The improvement comes from a few planning problems. At position 2 at time 2 and at position 5 at time 7, only one of eight plans gets out of the way of the next obstacle in time. Six random plans miss it with probability $0.875^6=0.45$. The device circuits of these two problems returned the feasible plan in 62% of the shots. The [hardware page](#december-1-relative-phase-circuits-and-a-shorter-horizon) gives the details.
 
-These results compare samplers at the same horizon and budget. Classical sampling with horizon 5 had 11.4% violations at six rollouts on November 27, fewer than the device with horizon 3. Each configuration has been measured on one day. The horizon-3 pools will be collected again on another day to measure the variation between days.
+These results compare samplers at the same horizon and budget. Classical sampling with horizon 5 had 11.4% violations at six rollouts on November 27, fewer than the device with horizon 3. The horizon-3 pools were collected again on December 3 under a pre-registered protocol, described on the [hardware page](#december-3-pre-registered-repeat-of-the-horizon-3-pools). The other configurations have been measured on one day.
 
 #### Controller replay procedure
 
@@ -857,7 +858,7 @@ The corridor is small enough to solve exactly by enumeration through `PlanningPr
 
 Verification applies to the stated model and prediction horizon. The controller has no recursive-feasibility guarantee, and the experiments measure how often constraint violations occur. With horizon 3 most violations happen this way: a plan that was safe over three moves leads to a position from which no plan is safe. Noise can also bias the accepted distribution and the weighted update even when every accepted trajectory is feasible.
 
-The horizon-3 result is a comparison at equal horizon and budget, not against the best classical controller. Each hardware configuration has been measured on one day.
+The horizon-3 result is a comparison at equal horizon and budget, not against the best classical controller. It has been measured on two days, and the other hardware configurations on one.
 
 ### Repository contents
 
@@ -892,9 +893,9 @@ The horizon-3 result is a comparison at equal horizon and budget, not against th
 
 [Overview](#part-overview) · [Method](#part-how-it-works) · [Worked example](#part-worked-example) · [Questions and answers](#part-faq) · [Circuit catalogue](docs/circuits/README.md) · [Code guide](#part-code-guide) · [All experiment results](#part-experiments)
 
-The sampler was run on `ibm_kingston` (156 qubits) in two sessions, on November 27 and December 1, 2026.
+The sampler was run on `ibm_kingston` (156 qubits) in three sessions, on November 27, December 1 and December 3, 2026.
 This folder holds the scripts, and `results/hardware/` holds the raw measurement counts and the analysis.
-Five jobs make up the study, 978,968 shots in total.
+Six jobs make up the study, 1,082,968 shots in total.
 
 | Date | Record | IBM job | Shots | Content |
 |---|---|---|---:|---|
@@ -904,13 +905,14 @@ Five jobs make up the study, 978,968 shots in total.
 | Dec 1 | Predictions | none | none | written and committed before the two jobs below |
 | Dec 1 | Scan C | `dc785h5hdvas73btl180` | 351,000 | the circuits of scan A plus their relative-phase versions, 12 to 410 two-qubit gates |
 | Dec 1 | Controller pools, horizon 3 | `dc787finj2vs73do0m00` | 104,000 | relative-phase circuits of every planning problem at horizon 3 |
+| Dec 3 | Controller pools, horizon 3, repeat | `dc8gkmfm9nnc73d91ol0` | 104,000 | the same circuits again, pre-registered in [`prereg/E2_ibm_repeat.md`](prereg/E2_ibm_repeat.md) |
 
 An earlier pilot job (`dc4hkmdhdvas73bppe1g`, 24,000 shots, two circuits) is stored as `pilot_ibm_kingston_*.json`.
 
 ### Verdict
 
 * **Rollout savings.** Amplified sampling with a classical check saves rollouts against uniform classical
-  sampling for short circuits. On November 27 this held for four circuits of up to three moves. On
+  sampling for short circuits. On November 27 this held in both scans for four circuits of up to three moves. On
   December 1 the relative-phase circuits raised the gain of 11 of 12 problems measured in the same job. The
   five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and
   1.10) and reached 1.16 and 1.28 with relative-phase gates. Problems where most plans are feasible did not
@@ -919,10 +921,12 @@ An earlier pilot job (`dc4hkmdhdvas73bppe1g`, 24,000 shots, two circuits) is sto
   than classical sampling. At a horizon of 3 (December 1), they gave fewer at every budget, for example
   14.8% against 42.6% at six rollouts per step. The predictions written before the run matched within
   two standard errors. The adaptive sampler reached its lower violation rate at the cost of classical sampling.
+  A pre-registered repeat on December 3, on a noisier device, confirmed the result at six rollouts per step
+  with a smaller margin (15.6% violations).
 * **Limits.** The horizon-3 result compares samplers at the same horizon and budget. Classical sampling with
   horizon 5 (11.4% at six rollouts) still did better than the device with horizon 3. The accepted samples
   are close to, but not exactly, uniform, and the update of one problem is measurably biased. Each
-  configuration was measured on one day so far. All problems are small enough to solve exactly on a
+  horizon-3 pools were measured on two days and the other configurations on one. All problems are small enough to solve exactly on a
   classical computer, and the comparisons count model evaluations, not time. No computational advantage
   is shown.
 
@@ -987,8 +991,10 @@ compiled circuits of the prediction. `compare_prediction.py` prints the comparis
   | N5M1, $k=1$ | 1.02 | 1.28 | 198 → 161 |
   | N5M1, $k=2$ | 0.72 | 1.08 | 410 → 332 |
 
-* 15 of 28 circuits saved rollouts by more than three standard errors, against 4 of 16 on November 27.
-  By variant this is 9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits. The five-move
+* 15 of 28 circuits saved rollouts by more than three standard errors. By variant this is 9 of 12
+  relative-phase, 5 of 12 reduced and 1 of 4 standard circuits. The 16 circuits of the November scans gave
+  6 of 16, against 8 of 16 in scan A and 4 of 16 in scan B, so the higher count comes from the relative-phase
+  circuits. The five-move
   relative-phase circuits of C5 and N5M1 are among them.
 * The predicted gain was off by 0.05 on average for the 24 circuits with one iteration, and by 0.08 over
   all 28. Prediction and measurement fell on the same side of 1 for 27 of 28 circuits. The model is too
@@ -1040,8 +1046,65 @@ and in the 500 replayed episodes it did not raise the violations. The adaptive s
 only where classical draws fail, so it reduces the exposure to the overshoot while keeping the benefit at
 the bottlenecks.
 
-**Still to do.** The horizon-3 controller pools will be collected again on another day. The model is then
-fitted on one day and evaluated on the other.
+### December 3: pre-registered repeat of the horizon-3 pools
+
+The horizon-3 result rested on one set of samples, and most of it comes from one circuit, the problem at
+position 2 and time 2. The pools were therefore collected again with the same 24 circuits, compilation seeds,
+masks and shots. The protocol, the analysis and five hypotheses with their pass criteria were written in
+[`prereg/E2_ibm_repeat.md`](prereg/E2_ibm_repeat.md) and committed (`25629d4`) before the job was
+submitted. The run used
+
+```bash
+python hardware/run_study.py loop --horizon 3 --variant leanrp --dry-run   # estimate only, submits nothing
+python hardware/run_study.py loop --horizon 3 --variant leanrp             # asks before submitting
+```
+
+and produced job `dc8gkmfm9nnc73d91ol0` with 104,000 shots, stored as
+`results/hardware/loop_ibm_kingston_20261203_012105.json`.
+
+**State of the device.** The device was noisier than on December 1. The fitted error per two-qubit gate is
+0.79% for these 24 circuits, against 0.61% for the same circuits on December 1. The circuit of position 2 at
+time 2 accepted 50.9% of its shots instead of 62%.
+
+Violations over 500 replayed episodes as printed by `run_study.py`, in percent, with binomial standard errors.
+The classical sampler draws with replacement.
+
+| Budget $B$ | Classical | Device, $k=1$, Dec 1 | Device, $k=1$, Dec 3 | Device, adaptive, Dec 1 | Device, adaptive, Dec 3 |
+|---:|---:|---:|---:|---:|---:|
+| 6 | 42.6 ± 2.2 | 14.8 ± 1.6 | 15.6 ± 1.6 | 19.8 ± 1.8 | 25.0 ± 1.9 |
+| 9 | 25.6 ± 2.0 | 4.4 ± 0.9 | 10.0 ± 1.3 | 7.6 ± 1.2 | 11.6 ± 1.4 |
+| 12 | 21.0 ± 1.8 | 1.8 ± 0.6 | 3.2 ± 0.8 | 3.8 ± 0.9 | 7.2 ± 1.2 |
+| 18 | 6.0 ± 1.1 | 0.2 ± 0.2 | 0.2 ± 0.2 | 0.2 ± 0.2 | 1.4 ± 0.5 |
+| 24 | 3.0 ± 0.8 | 0.0 | 0.0 | 0.0 | 0.2 ± 0.2 |
+
+**Registered hypotheses.** Each passes if the upper end of the 95% Clopper–Pearson interval of the replay
+lies below the classical reference, which was computed with 200,000 episodes. The *hybrid rule* uses one
+iteration and spends the one or two rollouts that a budget leaves over after its three-rollout shots on
+classical draws. The analysis ran on a copy of the record with the scripts of the accompanying article, which
+reproduce the rows above at $B=6$, 9 and 12 exactly.
+
+| | Hypothesis | Result | Reference | Outcome |
+|---|---|---:|---:|---|
+| H1 | device, $k=1$, below sampling without replacement at $B=6$ | 15.6% [12.5, 19.1] | 23.35% | supported |
+| H2 | hybrid rule below sampling without replacement at $B=4$ | 28.4% [24.5, 32.6] | 43.54% | supported |
+| H3 | hybrid rule below sampling without replacement at $B=5$ | 27.4% [23.5, 31.5] | 33.87% | supported |
+| H4 | device, $k=1$, below sampling with replacement at $B=6$ | 15.6% [12.5, 19.1] | 39.72% | supported |
+| H5 | sampling without replacement still better at $B=8$, where it enumerates all plans | hybrid 11.8% | 0% | holds |
+
+* **Prediction.** The sensitivity analysis written before the run predicted 18.8% violations at six rollouts
+  for an acceptance of 50% at position 2 and time 2. Drawing 200,000 episodes from the measured histograms gave
+  19.2%. The change between the two days comes mainly from this one circuit. The 500-episode replay in the
+  table (15.6%) lies at the lower end of what resampling the pools gives for such a replay (15.6% to 22.9%),
+  so the 200,000-episode value is the better estimate.
+* **Smaller margin.** With 200,000 episodes, the margin over sampling without replacement at six rollouts fell
+  from 10 to 4 points. At seven rollouts the hybrid rule no longer beats sampling without replacement (14.1%
+  against 12.1%), so
+  the device helps at three to six rollouts per step. From eight rollouts on, sampling without replacement
+  enumerates all plans and has no violations.
+* **Adaptive sampler.** At six rollouts it had 25.0% violations, no better than sampling without
+  replacement (23.3%).
+* Two days show that the result survived a noisier calibration. They do not describe how much it varies
+  from day to day.
 
 ### What the controller experiment is
 
@@ -1100,19 +1163,28 @@ To regenerate the combined figure from the stored analyses, run `python hardware
 
 ### Run on a device (IBM Quantum account needed)
 
+Setup and commands that submit nothing and use no processor time:
+
 ```bash
 pip install -r hardware/requirements.txt
 python hardware/run_ibm.py --save-account          # stores the API key in your home folder, hidden input
 python hardware/run_study.py usage                 # processor time used so far
 python hardware/run_study.py scan --fake model     # instant stand-in, shows the output format
-python hardware/run_study.py scan --dry-run        # compile and estimate, submit nothing
-python hardware/run_study.py scan                  # asks before submitting
-python hardware/run_study.py loop
-python hardware/run_study.py scan --suppress       # dynamical decoupling and gate twirling
+python hardware/run_study.py scan --dry-run        # compile and estimate
 python hardware/run_study.py scan --variant both --dry-run                 # lean and leanrp in one job
 python hardware/run_study.py loop --horizon 3 --variant leanrp --dry-run   # shorter horizon, leanrp circuits
-python hardware/run_study.py collect <job id>      # collect a job submitted earlier
 python hardware/predict.py --horizon 3 --variant leanrp --scan-variant both   # predictions before a run
+python hardware/run_study.py collect <job id>      # retrieve the results of a job submitted earlier
+```
+
+Commands that submit a job and use processor time. Each prints an estimate and asks before it submits:
+
+```bash
+python hardware/run_study.py scan
+python hardware/run_study.py loop
+python hardware/run_study.py scan --suppress       # dynamical decoupling and gate twirling
+python hardware/run_study.py scan --variant both
+python hardware/run_study.py loop --horizon 3 --variant leanrp
 ```
 
 `predict.py` compiles the circuits of the next run exactly as `run_study.py` will, and predicts their
@@ -1151,6 +1223,7 @@ sampling at the same horizon only.
 | `../results/hardware/scan_*.json`, `loop_*.json` | plan, raw counts per execution, and analysis of each job |
 | `../results/hardware/job_*.json` | what was submitted (circuits, masks, gate counts, options) |
 | `../results/hardware/prediction_*.json` | predictions written before a run, with the commit and the noise fit used |
+| `../prereg/E2_ibm_repeat.md` | protocol and hypotheses of the December 3 repeat, committed before the job, with its results |
 
 ---
 
@@ -1366,7 +1439,7 @@ This counts model evaluations. It does not count time, gates, compilation or acc
 
 #### What was run on the device, and when?
 
-All runs used `ibm_kingston`, in two sessions.
+All runs used `ibm_kingston`, in three sessions.
 
 | Date | Run | What it measured |
 |---|---|---|
@@ -1376,6 +1449,7 @@ All runs used `ibm_kingston`, in two sessions.
 | December 1 | predictions | the expected results of the next two runs, committed before they ran |
 | December 1 | scan C | reduced and relative-phase circuits side by side, plus the standard circuits |
 | December 1 | controller pools, horizon 3 | relative-phase samples for every planning problem, planning 3 moves ahead |
+| December 3 | controller pools, horizon 3, repeat | the same circuits again, with hypotheses committed before the job |
 
 #### How often did the device return a feasible plan?
 
@@ -1402,7 +1476,7 @@ The feasible plans that come out are close to equally likely, but not exactly. F
 
 For the smallest circuits, yes. Four circuits have a gain above 1 by more than three standard errors in both scans. They are the reduced circuits of N2M1, N3M1 and N3M2 and the standard circuit of N3M1, with gains from 1.02 to 1.43. Several larger reduced circuits are above 1 in one scan and below in the other. The standard five-move circuits are below 1 in both scans, with gains from 0.56 to 0.75.
 
-On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits), against 4 of 16 on November 27. The five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and 1.10) and reached 1.16 and 1.28 with relative-phase gates.
+On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits). The 16 circuits of the November scans gave 6 of 16 in scan C, against 8 of 16 in scan A and 4 of 16 in scan B, so the higher count comes from the relative-phase circuits. The five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and 1.10) and reached 1.16 and 1.28 with relative-phase gates.
 
 The loss grows with the number of gates on average. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A, 0.70% in scan B and 0.55% in scan C. This is a fitted average over a whole circuit, not a measured property of single gates, and the fit is only approximate: in scan C the chi-squared is about 1685 for 27 degrees of freedom, so the circuits scatter far more around the fitted line than their counting errors allow. The 0.55% is an effective decay parameter. There is no sharp gate count at which the gain drops below 1. The feasible fraction, the number of iterations and the layout of the circuit on the chip matter as well. For example, the 143-gate standard circuit of N3M1 saved rollouts in every scan, while the 113-gate reduced circuit of N4M2 did not in scan B.
 
@@ -1551,7 +1625,7 @@ It is a fair comparison of samplers: same task, same horizon, same rollout budge
 
 #### Why collect the controller samples again on another day?
 
-The device changes between calibrations. The fitted error per gate was 0.60% and 0.70% in the two November scans and 0.55% on December 1. All 500 replayed episodes draw from one set of stored samples, so more episodes do not show how much the result varies between device runs. A second collection on another day gives fresh samples under a different calibration. It also separates calibration from evaluation: the model can be fitted on one day and tested on the other.
+The device changes between calibrations. The fitted error per gate was 0.60% and 0.70% in the two November scans and 0.55% on December 1. All 500 replayed episodes draw from one set of stored samples, so more episodes do not show how much the result varies between device runs. A second collection on another day gives fresh samples under a different calibration. The horizon-3 pools were collected again on December 3, with the hypotheses and the analysis committed before the job ([pre-registration](prereg/E2_ibm_repeat.md)). The device was noisier, and the circuit of the hardest planning problem accepted 51% of its shots instead of 62%. The device samples still had fewer violations than both classical samplers at six rollouts (15.6% against 23.3% without and 39.7% with replacement), and the smaller margin matched the sensitivity analysis written before the run.
 
 #### Does this show a quantum advantage?
 
@@ -1605,5 +1679,6 @@ Raw counts and analysis of the runs on `ibm_kingston`, written by `hardware/run_
 | `prediction_ibm_kingston_20261201_031413.json` | predictions for the two runs of December 1, committed before they ran |
 | `scan_ibm_kingston_20261201_031758.json` | scan C, December 1, reduced and relative-phase circuits |
 | `loop_ibm_kingston_20261201_032216.json` | controller pools, horizon 3, relative-phase circuits, December 1 |
+| `loop_ibm_kingston_20261203_012105.json` | pre-registered repeat of the horizon-3 pools, December 3 ([pre-registration](prereg/E2_ibm_repeat.md)) |
 | `job_*.json` | what was submitted in each job |
 | `pilot_ibm_kingston_20261127_005138.json` | the pilot run of two standard circuits |

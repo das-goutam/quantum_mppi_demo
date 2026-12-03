@@ -210,7 +210,7 @@ This counts model evaluations. It does not count time, gates, compilation or acc
 
 ### What was run on the device, and when?
 
-All runs used `ibm_kingston`, in two sessions.
+All runs used `ibm_kingston`, in three sessions.
 
 | Date | Run | What it measured |
 |---|---|---|
@@ -220,6 +220,7 @@ All runs used `ibm_kingston`, in two sessions.
 | December 1 | predictions | the expected results of the next two runs, committed before they ran |
 | December 1 | scan C | reduced and relative-phase circuits side by side, plus the standard circuits |
 | December 1 | controller pools, horizon 3 | relative-phase samples for every planning problem, planning 3 moves ahead |
+| December 3 | controller pools, horizon 3, repeat | the same circuits again, with hypotheses committed before the job |
 
 ### How often did the device return a feasible plan?
 
@@ -246,7 +247,7 @@ The feasible plans that come out are close to equally likely, but not exactly. F
 
 For the smallest circuits, yes. Four circuits have a gain above 1 by more than three standard errors in both scans. They are the reduced circuits of N2M1, N3M1 and N3M2 and the standard circuit of N3M1, with gains from 1.02 to 1.43. Several larger reduced circuits are above 1 in one scan and below in the other. The standard five-move circuits are below 1 in both scans, with gains from 0.56 to 0.75.
 
-On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits), against 4 of 16 on November 27. The five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and 1.10) and reached 1.16 and 1.28 with relative-phase gates.
+On December 1 the relative-phase circuits saved rollouts much more often. In scan C, 15 of 28 circuits had a gain above 1 by more than three standard errors (9 of 12 relative-phase, 5 of 12 reduced and 1 of 4 standard circuits). The 16 circuits of the November scans gave 6 of 16 in scan C, against 8 of 16 in scan A and 4 of 16 in scan B, so the higher count comes from the relative-phase circuits. The five-move problems C5 and N5M1 had already passed 1 with the reduced circuit on November 27 (1.07 and 1.10) and reached 1.16 and 1.28 with relative-phase gates.
 
 The loss grows with the number of gates on average. A fit of all circuits gives an effective error of about 0.60% per two-qubit gate in scan A, 0.70% in scan B and 0.55% in scan C. This is a fitted average over a whole circuit, not a measured property of single gates, and the fit is only approximate: in scan C the chi-squared is about 1685 for 27 degrees of freedom, so the circuits scatter far more around the fitted line than their counting errors allow. The 0.55% is an effective decay parameter. There is no sharp gate count at which the gain drops below 1. The feasible fraction, the number of iterations and the layout of the circuit on the chip matter as well. For example, the 143-gate standard circuit of N3M1 saved rollouts in every scan, while the 113-gate reduced circuit of N4M2 did not in scan B.
 
@@ -395,7 +396,7 @@ It is a fair comparison of samplers: same task, same horizon, same rollout budge
 
 ### Why collect the controller samples again on another day?
 
-The device changes between calibrations. The fitted error per gate was 0.60% and 0.70% in the two November scans and 0.55% on December 1. All 500 replayed episodes draw from one set of stored samples, so more episodes do not show how much the result varies between device runs. A second collection on another day gives fresh samples under a different calibration. It also separates calibration from evaluation: the model can be fitted on one day and tested on the other.
+The device changes between calibrations. The fitted error per gate was 0.60% and 0.70% in the two November scans and 0.55% on December 1. All 500 replayed episodes draw from one set of stored samples, so more episodes do not show how much the result varies between device runs. A second collection on another day gives fresh samples under a different calibration. The horizon-3 pools were collected again on December 3, with the hypotheses and the analysis committed before the job ([pre-registration](../prereg/E2_ibm_repeat.md)). The device was noisier, and the circuit of the hardest planning problem accepted 51% of its shots instead of 62%. The device samples still had fewer violations than both classical samplers at six rollouts (15.6% against 23.3% without and 39.7% with replacement), and the smaller margin matched the sensitivity analysis written before the run.
 
 ### Does this show a quantum advantage?
 

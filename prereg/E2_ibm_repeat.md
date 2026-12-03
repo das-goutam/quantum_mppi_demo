@@ -60,12 +60,19 @@ From the original pool (plug-in replay, 2x10^5 episodes): device k = 1 at B = 6:
 From the sensitivity analysis: if the acceptance of the x2t2 circuit is a, the predicted rate at B = 6 is 13.1 % (a = 0.62),
 15.3 % (0.57), 18.8 % (0.50), 23.0 % (0.43). H1 is therefore expected to fail if a falls below about 0.45.
 
-## 6. Results (filled in after the run)
+## 6. Results (filled in after the run, analysis of Dec 3, 2026)
 
 | Field | Value |
 |---|---|
-| Commit of this file | |
-| Job identifier, submission time | |
-| Acceptance of x2t2 | |
-| H1 to H5 | |
-| Deviations from this plan | |
+| Commit of this file | `25629d4`, pushed before submission |
+| Job identifier, submission time | `dc8gkmfm9nnc73d91ol0`, submitted 2026-12-03 01:21 (local), `ibm_kingston`, 24 circuits, 104000 shots |
+| Analysis | `scripts/e2_analysis.py` of the Working Note 3 package, on a copy of the record. Each-shot-once rows at B = 6, 9, 12 reproduce the job's printed rows exactly |
+| Device state | effective error 0.79 % per two-qubit gate, fit to the 24 circuits of the job (same fit for pool H3 on Dec 1: 0.61 %; scan C on Dec 1: 0.55 %). Four of 20 circuits with gain above one by 3 SE (Dec 1: four) |
+| Acceptance of x2t2 | 0.509 +- 0.005 (Dec 1: 0.62). Gain 1.36 |
+| H1 (primary) | **Supported.** Device k = 1, B = 6: 15.6 % [12.5, 19.1] < 23.35 % |
+| H2 | **Supported.** Hybrid, B = 4: 28.4 % [24.5, 32.6] < 43.54 % |
+| H3 | **Supported.** Hybrid, B = 5: 27.4 % [23.5, 31.5] < 33.87 % |
+| H4 | **Supported.** Device k = 1, B = 6: 15.6 % [12.5, 19.1] < 39.72 % |
+| H5 | **Holds as expected.** Hybrid at B = 8: 11.8 % [9.1, 15.0] each-shot-once, 13.1 % plug-in, against 0 % for enumeration |
+| Prediction check | Sensitivity analysis predicted 18.8 % at an x2t2 acceptance of 0.50. Observed plug-in rate at 0.51: 19.2 % (bootstrap 95 % range 18.0 to 20.3) |
+| Deviations from this plan | None. Additional, not registered: hybrid at B = 7 is now worse than sampling without replacement (plug-in 14.1 % against 12.1 %); on Dec 1 it was better (9.1 %) |

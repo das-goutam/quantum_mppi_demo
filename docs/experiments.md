@@ -179,7 +179,7 @@ The second session tested two changes that the first one suggested. The relative
 | Measurement | Result |
 |---|---|
 | Relative-phase against reduced circuits, same job | Higher gain in 11 of 12 problems, unchanged in one. For example N4M1 1.34 → 1.78, N4M2 1.22 → 1.50, C5 1.02 → 1.16, N5M1 1.02 → 1.28. |
-| Circuits with gain above 1 by more than three standard errors | 15 of 28 (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard), against 4 of 16 on November 27. |
+| Circuits with gain above 1 by more than three standard errors | 15 of 28 (9 of 12 relative-phase, 5 of 12 reduced, 1 of 4 standard). The 16 circuits of the November scans gave 6 of 16 here, against 8 of 16 in scan A and 4 of 16 in scan B, so the higher count comes from the relative-phase circuits. |
 | Prediction of the gain | Mean absolute error 0.05 for the 24 one-iteration circuits and 0.08 for all 28. Same side of 1 for 27 of 28. Two-iteration circuits did better than predicted. |
 | Error per two-qubit gate fitted to the scan | 0.55% as an effective decay parameter (chi-squared about 1685 for 27 degrees of freedom, so only an approximate description), against 0.60% and 0.70% on November 27. |
 | Accepted distributions | Uniformity rejected for 10 of 15 circuits. Largest distance from uniform 0.061. The update of A5 is biased by about 0.065 with a standard error of 0.018. |
@@ -199,7 +199,7 @@ The one-iteration sampler pays for its lower violation rate with cost. Its episo
 
 The improvement comes from a few planning problems. At position 2 at time 2 and at position 5 at time 7, only one of eight plans gets out of the way of the next obstacle in time. Six random plans miss it with probability $0.875^6=0.45$. The device circuits of these two problems returned the feasible plan in 62% of the shots. The [hardware page](../hardware/README.md#december-1-relative-phase-circuits-and-a-shorter-horizon) gives the details.
 
-These results compare samplers at the same horizon and budget. Classical sampling with horizon 5 had 11.4% violations at six rollouts on November 27, fewer than the device with horizon 3. Each configuration has been measured on one day. The horizon-3 pools will be collected again on another day to measure the variation between days.
+These results compare samplers at the same horizon and budget. Classical sampling with horizon 5 had 11.4% violations at six rollouts on November 27, fewer than the device with horizon 3. The horizon-3 pools were collected again on December 3 under a pre-registered protocol, described on the [hardware page](../hardware/README.md#december-3-pre-registered-repeat-of-the-horizon-3-pools). The other configurations have been measured on one day.
 
 ### Controller replay procedure
 
@@ -230,7 +230,7 @@ The corridor is small enough to solve exactly by enumeration through `PlanningPr
 
 Verification applies to the stated model and prediction horizon. The controller has no recursive-feasibility guarantee, and the experiments measure how often constraint violations occur. With horizon 3 most violations happen this way: a plan that was safe over three moves leads to a position from which no plan is safe. Noise can also bias the accepted distribution and the weighted update even when every accepted trajectory is feasible.
 
-The horizon-3 result is a comparison at equal horizon and budget, not against the best classical controller. Each hardware configuration has been measured on one day.
+The horizon-3 result is a comparison at equal horizon and budget, not against the best classical controller. It has been measured on two days, and the other hardware configurations on one.
 
 ## Repository contents
 
